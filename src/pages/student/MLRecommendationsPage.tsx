@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 
 import { Header } from "@/components/layout/Header";
@@ -65,6 +65,22 @@ interface SegmentedUser {
   clusterName: string;
 }
 
+interface LearningRecommendation {
+  skill: string;
+  resource: string;
+  reason: string;
+}
+
+interface PeerSuggestion {
+  name: string;
+  email: string;
+  domain: string;
+  branch: string;
+  linkedinUrl?: string;
+  similarityScore: number;
+  commonInterests: string[];
+}
+
 interface MLGraphs {
   elbowGraph?: string;
   pcaGraph?: string;
@@ -84,20 +100,32 @@ interface MLResponse {
   finalSegmentedUsers?: SegmentedUser[];
   clusterSummary: ClusterSummary[];
   recommendations: Recommendation[];
+  learningRecommendations?: LearningRecommendation[];
+  studentPeers?: PeerSuggestion[];
   graphs: MLGraphs;
   message?: string;
 }
 
 const MLRecommendationsPage = () => {
   const [studentName, setStudentName] = useState("");
+  const [studentId, setStudentId] = useState("");
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const suggestTimer = useRef<number | null>(null);
   const [data, setData] = useState<MLResponse | null>(null);
+  const [learningPathData, setLearningPathData] = useState<LearningRecommendation[] | null>(null);
+  const [peerSuggestionsData, setPeerSuggestionsData] = useState<PeerSuggestion[] | null>(null);
+  const [lastQueriedStudentName, setLastQueriedStudentName] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isLearningPathLoading, setIsLearningPathLoading] = useState(false);
+  const [isPeerSuggestionsLoading, setIsPeerSuggestionsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [secondaryError, setSecondaryError] = useState("");
 
   const fetchRecommendations = async () => {
     try {
-      if (!studentName.trim()) {
-        setErrorMessage("Please enter your full name.");
+      if (!studentName.trim() && !studentId.trim()) {
+        setErrorMessage("Please enter your full name or student ID.");
         return;
       }
 
@@ -105,11 +133,24 @@ const MLRecommendationsPage = () => {
       setErrorMessage("");
       setData(null);
 
+      const params = new URLSearchParams();
+      if (studentId.trim()) {
+        params.append("studentId", studentId.trim());
+      }
+
+      const path = studentName.trim()
+        ? `/ml/recommendations/${encodeURIComponent(studentName.trim())}`
+        : "/ml/recommendations";
+
       const response = await api.get(
-        `/ml/recommendations/${encodeURIComponent(studentName.trim())}`
+        `${path}${params.toString() ? `?${params.toString()}` : ""}`
       );
 
       setData(response.data);
+      setLastQueriedStudentName(response.data.studentName || studentName.trim());
+      setLearningPathData(response.data.learningRecommendations || null);
+      setPeerSuggestionsData(response.data.studentPeers || null);
+      setSecondaryError("");
     } catch (error: any) {
       console.log("ML RECOMMENDATION ERROR:", error);
 
@@ -121,6 +162,108 @@ const MLRecommendationsPage = () => {
       setIsLoading(false);
     }
   };
+
+  const fetchLearningPath = async () => {
+    if (!lastQueriedStudentName) {
+      setSecondaryError("Please generate recommendations first or enter a valid student name.");
+      return;
+    }
+
+    try {
+      setIsLearningPathLoading(true);
+      setSecondaryError("");
+
+      const response = await api.get(
+        `/ml/learning-path/${encodeURIComponent(lastQueriedStudentName)}`
+      );
+
+      setLearningPathData(response.data?.data?.learningRecommendations || null);
+      setPeerSuggestionsData(response.data?.data?.peerSuggestions || null);
+    } catch (error: any) {
+      console.log("ML LEARNING PATH ERROR:", error);
+      setSecondaryError(
+        error?.response?.data?.message ||
+          "Unable to load learning path recommendations."
+      );
+    } finally {
+      setIsLearningPathLoading(false);
+    }
+  };
+
+  const fetchPeerSuggestions = async () => {
+    if (!lastQueriedStudentName) {
+      setSecondaryError("Please generate recommendations first or enter a valid student name.");
+      return;
+    }
+
+    try {
+      setIsPeerSuggestionsLoading(true);
+      setSecondaryError("");
+
+      const response = await api.get(
+        `/ml/peer-suggestions/${encodeURIComponent(lastQueriedStudentName)}?top_k=5`
+      );
+
+      setPeerSuggestionsData(response.data?.data?.peerSuggestions || null);
+    } catch (error: any) {
+      console.log("ML PEER SUGGESTIONS ERROR:", error);
+      setSecondaryError(
+        error?.response?.data?.message ||
+          "Unable to load peer suggestions."
+      );
+    } finally {
+      setIsPeerSuggestionsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    // debounce suggestion requests
+    if (suggestTimer.current) {
+      window.clearTimeout(suggestTimer.current);
+      suggestTimer.current = null;
+    }
+
+    if (!studentName || studentName.trim().length < 3) {
+      setSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+
+    suggestTimer.current = window.setTimeout(async () => {
+      try {
+        const resp = await api.get(
+          `/ml/recommendations/suggest?student_name=${encodeURIComponent(
+            studentName.trim()
+          )}`
+        );
+        const items = resp.data?.suggestions || [];
+        setSuggestions(items);
+        setShowSuggestions(items.length > 0);
+      } catch (e) {
+        setSuggestions([]);
+        setShowSuggestions(false);
+      }
+    }, 350);
+
+    return () => {
+      if (suggestTimer.current) {
+        window.clearTimeout(suggestTimer.current);
+        suggestTimer.current = null;
+      }
+    };
+  }, [studentName]);
+
+  const applySuggestion = (name: string) => {
+    setStudentName(name);
+    setSuggestions([]);
+    setShowSuggestions(false);
+  };
+
+  const effectiveLearningRecommendations =
+    learningPathData || data?.learningRecommendations || [];
+
+  const effectivePeerSuggestions =
+    peerSuggestionsData || data?.studentPeers || [];
 
   return (
     <div className="min-h-screen bg-background">
@@ -161,11 +304,39 @@ const MLRecommendationsPage = () => {
             </div>
 
             <CardContent className="p-6 space-y-5">
-              <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3">
+              <div className="grid grid-cols-1 gap-3">
+                <div className="relative">
+                  <Input
+                    value={studentName}
+                    onChange={(e) => setStudentName(e.target.value)}
+                    placeholder="Enter your full name"
+                    className="h-12 rounded-xl"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        fetchRecommendations();
+                      }
+                    }}
+                    onFocus={() => setShowSuggestions(suggestions.length > 0)}
+                  />
+
+                  {showSuggestions && suggestions.length > 0 && (
+                    <div className="absolute z-50 left-0 right-0 mt-2 bg-white border rounded-xl shadow-md">
+                      {suggestions.map((s, i) => (
+                        <button
+                          key={`${s}-${i}`}
+                          onClick={() => applySuggestion(s)}
+                          className="w-full text-left px-4 py-2 hover:bg-muted/50"
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <Input
-                  value={studentName}
-                  onChange={(e) => setStudentName(e.target.value)}
-                  placeholder="Enter your full name"
+                  value={studentId}
+                  onChange={(e) => setStudentId(e.target.value)}
+                  placeholder="Enter your student ID (optional)"
                   className="h-12 rounded-xl"
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
@@ -173,7 +344,9 @@ const MLRecommendationsPage = () => {
                     }
                   }}
                 />
+              </div>
 
+              <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <Button
                   onClick={fetchRecommendations}
                   disabled={isLoading}
@@ -191,12 +364,39 @@ const MLRecommendationsPage = () => {
                     </span>
                   )}
                 </Button>
+
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Button
+                    variant="outline"
+                    onClick={fetchLearningPath}
+                    disabled={!lastQueriedStudentName || isLearningPathLoading}
+                    className="h-12 rounded-xl px-6"
+                  >
+                    {isLearningPathLoading ? "Loading learning path..." : "Load Learning Path"}
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    onClick={fetchPeerSuggestions}
+                    disabled={!lastQueriedStudentName || isPeerSuggestionsLoading}
+                    className="h-12 rounded-xl px-6"
+                  >
+                    {isPeerSuggestionsLoading ? "Loading peers..." : "Load Peer Suggestions"}
+                  </Button>
+                </div>
               </div>
 
               {errorMessage && (
                 <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-red-700 flex items-start gap-3">
                   <AlertTriangle className="h-5 w-5 mt-0.5" />
                   <p>{errorMessage}</p>
+                </div>
+              )}
+
+              {secondaryError && (
+                <div className="rounded-2xl border border-orange-200 bg-orange-50 p-4 text-orange-700 flex items-start gap-3">
+                  <AlertTriangle className="h-5 w-5 mt-0.5" />
+                  <p>{secondaryError}</p>
                 </div>
               )}
             </CardContent>
@@ -446,6 +646,86 @@ const MLRecommendationsPage = () => {
                   ))}
                 </CardContent>
               </Card>
+
+              {(effectiveLearningRecommendations.length > 0 || effectivePeerSuggestions.length > 0) && (
+                <div className="space-y-6">
+                  {effectiveLearningRecommendations.length > 0 && (
+                    <Card className="rounded-3xl shadow-lg">
+                      <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                          <GraduationCap className="h-5 w-5 text-primary" />
+                          Learning Path Recommendations
+                        </CardTitle>
+
+                        <CardDescription>
+                          Skills and resources tailored to the student profile.
+                        </CardDescription>
+                      </CardHeader>
+
+                      <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {effectiveLearningRecommendations.map((item, index) => (
+                          <div
+                            key={`${item.skill}-${index}`}
+                            className="rounded-3xl border p-5 bg-muted/50"
+                          >
+                            <p className="text-sm text-muted-foreground">Skill</p>
+                            <p className="text-lg font-semibold">{item.skill}</p>
+                            <p className="mt-3 font-medium">Resource</p>
+                            <p className="text-sm text-muted-foreground">{item.resource}</p>
+                            <p className="mt-3 text-sm text-muted-foreground">{item.reason}</p>
+                          </div>
+                        ))}
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {effectivePeerSuggestions.length > 0 && (
+                    <Card className="rounded-3xl shadow-lg">
+                      <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                          <Users className="h-5 w-5 text-primary" />
+                          Peer Suggestions
+                        </CardTitle>
+
+                        <CardDescription>
+                          Students with similar profiles for networking and collaboration.
+                        </CardDescription>
+                      </CardHeader>
+
+                      <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {effectivePeerSuggestions.map((peer, index) => (
+                          <div
+                            key={`${peer.name}-${index}`}
+                            className="rounded-3xl border p-5 bg-muted/50"
+                          >
+                            <p className="text-sm text-muted-foreground">Name</p>
+                            <p className="text-lg font-semibold">{peer.name}</p>
+
+                            <div className="mt-3 space-y-1 text-sm text-muted-foreground">
+                              <p>{peer.domain || "Domain not provided"}</p>
+                              <p>{peer.branch || "Branch not provided"}</p>
+                              <p>{peer.email || "Email not provided"}</p>
+                              <p>{peer.linkedinUrl ? `LinkedIn: ${peer.linkedinUrl}` : "LinkedIn not provided"}</p>
+                            </div>
+
+                            <div className="mt-3 rounded-2xl bg-muted p-3">
+                              <p className="text-sm text-muted-foreground">Similarity</p>
+                              <p className="text-lg font-semibold">{peer.similarityScore}%</p>
+                            </div>
+
+                            {peer.commonInterests?.length > 0 && (
+                              <div className="mt-3 text-sm">
+                                <p className="font-medium">Common Interests</p>
+                                <p>{peer.commonInterests.join(", ")}</p>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+              )}
 
               <Card className="rounded-3xl shadow-lg">
                 <CardHeader>

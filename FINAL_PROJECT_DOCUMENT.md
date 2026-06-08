@@ -259,6 +259,44 @@ Since LinkedIn scraping is not allowed:
 - Render/Railway (backend)
 - MongoDB Atlas (DB)
 
+## 14) Current Implementation Status and Enhancement Roadmap
+
+### What is already built
+- Admin dataset upload and Excel import flow
+- Dataset-based login with user creation
+- JWT authentication, first-login password change, and password reset with OTP
+- Profile completion, trust score fields, search, filter, mentorship request flows, guidance requests, notifications
+- Chatbot and chat support infrastructure
+- ML recommendation microservice using MongoDB profile data, TF-IDF, K-Means, and cosine similarity
+
+### ML case study features to enhance first
+- Add explicit `student_id` support for stable student lookup in recommendation requests
+- Expose cluster statistics and graph outputs to the frontend
+- Generate recommendation reports or downloadable CSVs from the ML service
+- Add richer explanation/reason output for each mentor match
+- Add peer recommendation support (student-to-student matches)
+- Add domain-based recommendation filtering and scoring enhancements
+
+### Other features to add next
+- Quarterly profile-reminder notifications based on `lastProfileUpdate`
+- LinkedIn PDF / resume upload, text extraction, and summary generation
+- Spam detection and trust-score weakening for suspicious behavior
+- Admin moderation flows for blocking and reviewing fake profiles
+- Better chat/AI support with OpenAI or Gemini backend integration
+- Frontend pages for dataset upload, notifications, admin analytics, and full recommendation reports
+
+### Final project delivery checklist
+- [x] Platform intake: students, alumni, faculty
+- [x] Role-based access and dataset-based onboarding
+- [x] Authentication and forgot-password flow
+- [ ] Quarterly profile freshness reminders
+- [ ] LinkedIn/resume summary module
+- [ ] Full ML graph/report integration in frontend
+- [ ] Advanced semantic matching with embeddings
+- [ ] Complete admin analytics dashboard
+
+> Focus first on ML recommendation robustness and user lookup accuracy, then complete notification/user freshness, followed by admin moderation and resume summary features.
+
 ## 7) Database Schema (Collections)
 
 ### users

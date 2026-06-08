@@ -1,984 +1,287 @@
-import { Header }
-  from "@/components/layout/Header";
-
+import { useEffect, useState } from "react";
+import api from "@/utils/api";
+import { Header } from "@/components/layout/Header";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
-
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-
-} from "@/components/ui/card";
-
-import { Badge }
-  from "@/components/ui/badge";
-
-import { Button }
-  from "@/components/ui/button";
-
-import {
-
-  Users,
-  TrendingUp,
-  Briefcase,
-  Activity,
-  DollarSign,
-  Award,
-  RefreshCw,
-  Sparkles,
-  BarChart3,
-  PieChart as PieChartIcon,
-  LineChart as LineChartIcon,
-  Calendar,
-
+  Users, TrendingUp, Briefcase, Activity,
+  Award, RefreshCw, Sparkles, BarChart3,
+  PieChart as PieChartIcon, LineChart as LineChartIcon,
+  Loader2, GraduationCap, CalendarDays, MessageSquare,
 } from "lucide-react";
-
 import {
-
-  BarChart,
-  Bar,
-  LineChart,
-  Line,
-  PieChart,
-  Pie,
-  Cell,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-
+  BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
+  XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
 
+// ── TYPES ──────────────────────────────────────────────────────────────────
+interface Analytics {
+  totalUsers: number;
+  totalAlumni: number;
+  totalStudents: number;
+  totalJobs: number;
+  totalEvents: number;
+  totalMentorships: number;
+  totalGuidance: number;
+  totalMessages?: number;
+  activeUsers?: number;
+  recentRegistrations?: { name: string; role: string; createdAt: string }[];
+  topAlumni?: { name: string; trustScore: number }[];
+}
 
-// ==========================================
-// COMPONENT
-// ==========================================
+const COLORS = ["#8B5CF6", "#06B6D4", "#22C55E", "#F59E0B", "#EF4444"];
+
+// ── COMPONENT ──────────────────────────────────────────────────────────────
 export const AnalyticsPage = () => {
+  const [analytics, setAnalytics] = useState<Analytics | null>(null);
+  const [loading, setLoading]     = useState(true);
+  const [error, setError]         = useState("");
 
-  // ========================================
-  // USER GROWTH DATA
-  // ========================================
-  const userGrowthData = [
+  // ── FETCH ─────────────────────────────────────────────────────────────────
+  const fetchAnalytics = async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-    {
+      const response = await api.get("/admin/analytics");
 
-      month: "Jul",
+      // backend returns { success, stats: {} } or { success, ...fields }
+      const data = response.data?.stats || response.data;
+      setAnalytics(data);
+    } catch (err) {
+      console.error("ANALYTICS ERROR:", err);
+      setError("Failed to load analytics");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-      alumni: 120,
+  useEffect(() => { fetchAnalytics(); }, []);
 
-      students: 280,
+  // ── LOADING ───────────────────────────────────────────────────────────────
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="flex items-center justify-center h-[80vh]">
+          <div className="text-center">
+            <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+            <h2 className="text-2xl font-bold">Loading Analytics...</h2>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
-    },
-
-    {
-
-      month: "Aug",
-
-      alumni: 145,
-
-      students: 340,
-
-    },
-
-    {
-
-      month: "Sep",
-
-      alumni: 180,
-
-      students: 420,
-
-    },
-
-    {
-
-      month: "Oct",
-
-      alumni: 210,
-
-      students: 510,
-
-    },
-
-    {
-
-      month: "Nov",
-
-      alumni: 250,
-
-      students: 620,
-
-    },
-
-    {
-
-      month: "Dec",
-
-      alumni: 295,
-
-      students: 750,
-
-    },
-
-  ];
-
-
-  // ========================================
-  // ENGAGEMENT DATA
-  // ========================================
+  // ── PIE DATA ──────────────────────────────────────────────────────────────
   const engagementData = [
+    { name: "Jobs",        value: analytics?.totalJobs        || 0 },
+    { name: "Events",      value: analytics?.totalEvents      || 0 },
+    { name: "Mentorships", value: analytics?.totalMentorships || 0 },
+    { name: "Guidance",    value: analytics?.totalGuidance    || 0 },
+  ].filter((d) => d.value > 0);
 
-    {
-
-      name: "Job Posts",
-
-      value: 156,
-
-    },
-
-    {
-
-      name: "Events",
-
-      value: 89,
-
-    },
-
-    {
-
-      name: "Mentorships",
-
-      value: 234,
-
-    },
-
-    {
-
-      name: "Donations",
-
-      value: 67,
-
-    },
-
+  // ── USER BREAKDOWN BAR ────────────────────────────────────────────────────
+  const userBreakdown = [
+    { name: "Students", count: analytics?.totalStudents || 0 },
+    { name: "Alumni",   count: analytics?.totalAlumni   || 0 },
   ];
 
-
-  // ========================================
-  // CONTRIBUTION DATA
-  // ========================================
-  const contributionData = [
-
-    {
-
-      month: "Jul",
-
-      contributions: 420,
-
-    },
-
-    {
-
-      month: "Aug",
-
-      contributions: 580,
-
-    },
-
-    {
-
-      month: "Sep",
-
-      contributions: 720,
-
-    },
-
-    {
-
-      month: "Oct",
-
-      contributions: 890,
-
-    },
-
-    {
-
-      month: "Nov",
-
-      contributions: 1050,
-
-    },
-
-    {
-
-      month: "Dec",
-
-      contributions: 1280,
-
-    },
-
-  ];
-
-
-  // ========================================
-  // COLORS
-  // ========================================
-  const COLORS = [
-
-    "#8B5CF6",
-
-    "#06B6D4",
-
-    "#22C55E",
-
-    "#F59E0B",
-
-  ];
-
-
-  // ========================================
-  // UI
-  // ========================================
+  // ── UI ────────────────────────────────────────────────────────────────────
   return (
-
     <div className="min-h-screen bg-background">
-
       <Header />
 
       <main className="max-w-7xl mx-auto p-6">
 
-
         {/* HERO */}
         <div className="mb-10">
-
           <div className="rounded-3xl overflow-hidden bg-gradient-to-r from-primary via-purple-600 to-indigo-700 text-white shadow-2xl">
-
             <div className="p-8 md:p-10">
-
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
-
                 <div>
-
                   <div className="flex items-center gap-3 mb-4">
-
                     <Sparkles className="h-8 w-8 text-yellow-300" />
-
-                    <Badge className="bg-white/20 border-0 text-white">
-
-                      Admin Analytics
-
-                    </Badge>
-
+                    <Badge className="bg-white/20 border-0 text-white">Admin Analytics</Badge>
                   </div>
-
-
-                  <h1 className="text-4xl md:text-5xl font-bold">
-
-                    Platform Analytics
-
-                  </h1>
-
-
+                  <h1 className="text-4xl md:text-5xl font-bold">Platform Analytics</h1>
                   <p className="text-white/90 mt-4 text-lg max-w-2xl">
-
-                    Monitor growth, engagement, fundraising, mentorships, and overall platform performance.
-
+                    Monitor growth, engagement, mentorships, and overall platform performance.
                   </p>
-
                 </div>
-
-
-                <div className="flex gap-4">
-
-                  <Button
-                    className="bg-white text-primary hover:bg-white/90 rounded-2xl"
-                  >
-
-                    <RefreshCw className="h-4 w-4 mr-2" />
-
-                    Refresh Data
-
-                  </Button>
-
-                </div>
-
+                <Button
+                  className="bg-white text-primary hover:bg-white/90 rounded-2xl self-start"
+                  onClick={fetchAnalytics}
+                >
+                  <RefreshCw className="h-4 w-4 mr-2" /> Refresh Data
+                </Button>
               </div>
-
             </div>
-
           </div>
-
         </div>
 
+        {/* ERROR */}
+        {error && (
+          <div className="bg-red-100 text-red-600 p-4 rounded-2xl mb-8">{error}</div>
+        )}
 
-        {/* STATS */}
+        {/* STATS GRID */}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 mb-10">
-
-
-          {/* USERS */}
-          <Card className="rounded-3xl shadow-xl border-0">
-
-            <CardContent className="p-6">
-
-              <div className="flex items-center justify-between">
-
-                <div>
-
-                  <p className="text-muted-foreground">
-
-                    Total Users
-
-                  </p>
-
-                  <h2 className="text-4xl font-bold mt-2">
-
-                    4,668
-
-                  </h2>
-
-                  <div className="flex items-center gap-1 mt-2 text-green-600">
-
-                    <TrendingUp className="h-4 w-4" />
-
-                    <span className="text-sm font-medium">
-
-                      +12.5%
-
-                    </span>
-
+          {[
+            { label: "Total Users",    value: analytics?.totalUsers    || 0, icon: Users,        bg: "bg-primary/10",  color: "text-primary"    },
+            { label: "Total Alumni",   value: analytics?.totalAlumni   || 0, icon: GraduationCap,bg: "bg-purple-100",  color: "text-purple-600" },
+            { label: "Total Students", value: analytics?.totalStudents || 0, icon: Users,        bg: "bg-blue-100",    color: "text-blue-600"   },
+            { label: "Active Jobs",    value: analytics?.totalJobs     || 0, icon: Briefcase,    bg: "bg-green-100",   color: "text-green-600"  },
+            { label: "Events",         value: analytics?.totalEvents   || 0, icon: CalendarDays, bg: "bg-orange-100",  color: "text-orange-600" },
+            { label: "Mentorships",    value: analytics?.totalMentorships || 0, icon: Award,     bg: "bg-yellow-100",  color: "text-yellow-600" },
+            { label: "Guidance",       value: analytics?.totalGuidance || 0, icon: MessageSquare,bg: "bg-indigo-100",  color: "text-indigo-600" },
+            { label: "Active Users",   value: analytics?.activeUsers   || 0, icon: Activity,     bg: "bg-teal-100",    color: "text-teal-600"   },
+          ].map(({ label, value, icon: Icon, bg, color }) => (
+            <Card key={label} className="rounded-3xl shadow-xl border-0">
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-muted-foreground">{label}</p>
+                    <h2 className="text-4xl font-bold mt-2">{value.toLocaleString()}</h2>
                   </div>
-
-                </div>
-
-
-                <div className="h-14 w-14 rounded-2xl bg-primary/10 flex items-center justify-center">
-
-                  <Users className="h-7 w-7 text-primary" />
-
-                </div>
-
-              </div>
-
-            </CardContent>
-
-          </Card>
-
-
-          {/* JOBS */}
-          <Card className="rounded-3xl shadow-xl border-0">
-
-            <CardContent className="p-6">
-
-              <div className="flex items-center justify-between">
-
-                <div>
-
-                  <p className="text-muted-foreground">
-
-                    Active Jobs
-
-                  </p>
-
-                  <h2 className="text-4xl font-bold mt-2">
-
-                    156
-
-                  </h2>
-
-                  <div className="flex items-center gap-1 mt-2 text-green-600">
-
-                    <TrendingUp className="h-4 w-4" />
-
-                    <span className="text-sm font-medium">
-
-                      +22%
-
-                    </span>
-
+                  <div className={`h-14 w-14 rounded-2xl ${bg} flex items-center justify-center`}>
+                    <Icon className={`h-7 w-7 ${color}`} />
                   </div>
-
                 </div>
-
-
-                <div className="h-14 w-14 rounded-2xl bg-green-100 flex items-center justify-center">
-
-                  <Briefcase className="h-7 w-7 text-green-600" />
-
-                </div>
-
-              </div>
-
-            </CardContent>
-
-          </Card>
-
-
-          {/* CONTRIBUTIONS */}
-          <Card className="rounded-3xl shadow-xl border-0">
-
-            <CardContent className="p-6">
-
-              <div className="flex items-center justify-between">
-
-                <div>
-
-                  <p className="text-muted-foreground">
-
-                    Contributions
-
-                  </p>
-
-                  <h2 className="text-4xl font-bold mt-2">
-
-                    8,650
-
-                  </h2>
-
-                  <div className="flex items-center gap-1 mt-2 text-green-600">
-
-                    <TrendingUp className="h-4 w-4" />
-
-                    <span className="text-sm font-medium">
-
-                      +18%
-
-                    </span>
-
-                  </div>
-
-                </div>
-
-
-                <div className="h-14 w-14 rounded-2xl bg-yellow-100 flex items-center justify-center">
-
-                  <Award className="h-7 w-7 text-yellow-600" />
-
-                </div>
-
-              </div>
-
-            </CardContent>
-
-          </Card>
-
-
-          {/* FUNDRAISING */}
-          <Card className="rounded-3xl shadow-xl border-0">
-
-            <CardContent className="p-6">
-
-              <div className="flex items-center justify-between">
-
-                <div>
-
-                  <p className="text-muted-foreground">
-
-                    Fundraising
-
-                  </p>
-
-                  <h2 className="text-4xl font-bold mt-2">
-
-                    ₹12.5L
-
-                  </h2>
-
-                  <div className="flex items-center gap-1 mt-2 text-green-600">
-
-                    <TrendingUp className="h-4 w-4" />
-
-                    <span className="text-sm font-medium">
-
-                      +45%
-
-                    </span>
-
-                  </div>
-
-                </div>
-
-
-                <div className="h-14 w-14 rounded-2xl bg-purple-100 flex items-center justify-center">
-
-                  <DollarSign className="h-7 w-7 text-purple-600" />
-
-                </div>
-
-              </div>
-
-            </CardContent>
-
-          </Card>
-
+              </CardContent>
+            </Card>
+          ))}
         </div>
-
 
         {/* CHARTS */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-10">
 
-
-          {/* USER GROWTH */}
+          {/* USER BREAKDOWN BAR */}
           <Card className="rounded-3xl shadow-xl border-0">
-
             <CardHeader>
-
               <CardTitle className="flex items-center gap-2 text-2xl">
-
-                <LineChartIcon className="h-6 w-6 text-primary" />
-
-                User Growth Trend
-
+                <BarChart3 className="h-6 w-6 text-primary" /> User Breakdown
               </CardTitle>
-
-              <CardDescription>
-
-                Alumni and student registrations over time
-
-              </CardDescription>
-
+              <CardDescription>Students vs Alumni on the platform</CardDescription>
             </CardHeader>
-
             <CardContent>
-
-              <ResponsiveContainer
-                width="100%"
-                height={320}
-              >
-
-                <LineChart data={userGrowthData}>
-
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={userBreakdown}>
                   <CartesianGrid strokeDasharray="3 3" />
-
-                  <XAxis dataKey="month" />
-
+                  <XAxis dataKey="name" />
                   <YAxis />
-
                   <Tooltip />
-
-                  <Legend />
-
-                  <Line
-                    type="monotone"
-                    dataKey="alumni"
-                    stroke="#8B5CF6"
-                    strokeWidth={3}
-                    name="Alumni"
-                  />
-
-                  <Line
-                    type="monotone"
-                    dataKey="students"
-                    stroke="#06B6D4"
-                    strokeWidth={3}
-                    name="Students"
-                  />
-
-                </LineChart>
-
+                  <Bar dataKey="count" fill="#8B5CF6" radius={[8, 8, 0, 0]} name="Count" />
+                </BarChart>
               </ResponsiveContainer>
-
             </CardContent>
-
           </Card>
-
 
           {/* PIE CHART */}
           <Card className="rounded-3xl shadow-xl border-0">
-
             <CardHeader>
-
               <CardTitle className="flex items-center gap-2 text-2xl">
-
-                <PieChartIcon className="h-6 w-6 text-primary" />
-
-                Engagement Distribution
-
+                <PieChartIcon className="h-6 w-6 text-primary" /> Engagement Distribution
               </CardTitle>
-
-              <CardDescription>
-
-                Platform activity breakdown
-
-              </CardDescription>
-
+              <CardDescription>Platform activity breakdown</CardDescription>
             </CardHeader>
-
             <CardContent>
-
-              <ResponsiveContainer
-                width="100%"
-                height={320}
-              >
-
-                <PieChart>
-
-                  <Pie
-                    data={engagementData}
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={90}
-                    dataKey="value"
-                    label
-                  >
-
-                    {engagementData.map(
-                      (_, index) => (
-
-                        <Cell
-                          key={index}
-                          fill={
-                            COLORS[index]
-                          }
-                        />
-
-                      )
-                    )}
-
-                  </Pie>
-
-                  <Tooltip />
-
-                  <Legend />
-
-                </PieChart>
-
-              </ResponsiveContainer>
-
+              {engagementData.length === 0 ? (
+                <div className="h-[280px] flex items-center justify-center text-muted-foreground">
+                  No engagement data yet
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height={280}>
+                  <PieChart>
+                    <Pie
+                      data={engagementData}
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={90}
+                      dataKey="value"
+                      label
+                    >
+                      {engagementData.map((_, index) => (
+                        <Cell key={index} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
             </CardContent>
-
           </Card>
 
         </div>
 
+        {/* RECENT REGISTRATIONS + TOP ALUMNI */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 
-        {/* CONTRIBUTION CHART */}
-        <Card className="rounded-3xl shadow-xl border-0 mb-10">
-
-          <CardHeader>
-
-            <CardTitle className="flex items-center gap-2 text-2xl">
-
-              <BarChart3 className="h-6 w-6 text-primary" />
-
-              Contribution Growth
-
-            </CardTitle>
-
-            <CardDescription>
-
-              Contribution points growth over time
-
-            </CardDescription>
-
-          </CardHeader>
-
-          <CardContent>
-
-            <ResponsiveContainer
-              width="100%"
-              height={350}
-            >
-
-              <BarChart data={contributionData}>
-
-                <CartesianGrid strokeDasharray="3 3" />
-
-                <XAxis dataKey="month" />
-
-                <YAxis />
-
-                <Tooltip />
-
-                <Legend />
-
-                <Bar
-                  dataKey="contributions"
-                  fill="#22C55E"
-                  radius={[8, 8, 0, 0]}
-                />
-
-              </BarChart>
-
-            </ResponsiveContainer>
-
-          </CardContent>
-
-        </Card>
-
-
-        {/* EXTRA STATS */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-
-          {/* DEPARTMENTS */}
+          {/* RECENT REGISTRATIONS */}
           <Card className="rounded-3xl shadow-xl border-0">
-
             <CardHeader>
-
-              <CardTitle>
-
-                Top Departments
-
-              </CardTitle>
-
+              <CardTitle>Recent Registrations</CardTitle>
+              <CardDescription>Latest users who joined the platform</CardDescription>
             </CardHeader>
-
             <CardContent className="space-y-4">
-
-              {[
-
-                {
-
-                  dept:
-                    "Computer Science",
-
-                  count:
-                    890,
-
-                  growth:
-                    15,
-
-                },
-
-                {
-
-                  dept:
-                    "Information Technology",
-
-                  count:
-                    756,
-
-                  growth:
-                    12,
-
-                },
-
-                {
-
-                  dept:
-                    "Electronics",
-
-                  count:
-                    634,
-
-                  growth:
-                    8,
-
-                },
-
-              ].map((item) => (
-
-                <div
-                  key={item.dept}
-                  className="flex items-center justify-between p-4 rounded-2xl bg-muted/40"
-                >
-
-                  <div>
-
-                    <p className="font-semibold">
-
-                      {item.dept}
-
-                    </p>
-
-                    <p className="text-sm text-muted-foreground">
-
-                      {item.count} students
-
-                    </p>
-
+              {(analytics?.recentRegistrations || []).length === 0 ? (
+                <p className="text-muted-foreground text-center py-8">No registrations yet</p>
+              ) : (
+                (analytics?.recentRegistrations || []).slice(0, 5).map((u, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center justify-between p-4 rounded-2xl bg-muted/40"
+                  >
+                    <div>
+                      <p className="font-semibold">{u.name}</p>
+                      <p className="text-sm text-muted-foreground capitalize">{u.role}</p>
+                    </div>
+                    <Badge variant="outline" className="text-xs">
+                      {new Date(u.createdAt).toLocaleDateString()}
+                    </Badge>
                   </div>
-
-                  <Badge className="bg-green-100 text-green-700">
-
-                    +{item.growth}%
-
-                  </Badge>
-
-                </div>
-
-              ))}
-
+                ))
+              )}
             </CardContent>
-
           </Card>
 
-
-          {/* SKILLS */}
+          {/* TOP ALUMNI BY TRUST SCORE */}
           <Card className="rounded-3xl shadow-xl border-0">
-
             <CardHeader>
-
-              <CardTitle>
-
-                Most Sought Skills
-
-              </CardTitle>
-
+              <CardTitle>Top Contributors</CardTitle>
+              <CardDescription>Alumni ranked by trust score</CardDescription>
             </CardHeader>
-
             <CardContent className="space-y-4">
-
-              {[
-
-                {
-
-                  skill:
-                    "React.js",
-
-                  demand:
-                    245,
-
-                },
-
-                {
-
-                  skill:
-                    "Python",
-
-                  demand:
-                    198,
-
-                },
-
-                {
-
-                  skill:
-                    "Node.js",
-
-                  demand:
-                    167,
-
-                },
-
-              ].map((item) => (
-
-                <div
-                  key={item.skill}
-                  className="flex items-center justify-between p-4 rounded-2xl bg-muted/40"
-                >
-
-                  <p className="font-semibold">
-
-                    {item.skill}
-
-                  </p>
-
-                  <Badge variant="outline">
-
-                    {item.demand} jobs
-
-                  </Badge>
-
-                </div>
-
-              ))}
-
-            </CardContent>
-
-          </Card>
-
-
-          {/* MILESTONES */}
-          <Card className="rounded-3xl shadow-xl border-0">
-
-            <CardHeader>
-
-              <CardTitle>
-
-                Recent Milestones
-
-              </CardTitle>
-
-            </CardHeader>
-
-            <CardContent className="space-y-4">
-
-              {[
-
-                {
-
-                  milestone:
-                    "1000+ Alumni",
-
-                  date:
-                    "Nov 2024",
-
-                },
-
-                {
-
-                  milestone:
-                    "3000+ Students",
-
-                  date:
-                    "Dec 2024",
-
-                },
-
-                {
-
-                  milestone:
-                    "₹10L Fundraising",
-
-                  date:
-                    "Dec 2024",
-
-                },
-
-              ].map((item, idx) => (
-
-                <div
-                  key={idx}
-                  className="flex items-center gap-4 p-4 rounded-2xl bg-gradient-to-r from-primary/10 to-purple-500/10"
-                >
-
-                  <div className="h-10 w-10 rounded-2xl bg-primary flex items-center justify-center">
-
-                    <Award className="h-5 w-5 text-white" />
-
+              {(analytics?.topAlumni || []).length === 0 ? (
+                <p className="text-muted-foreground text-center py-8">No alumni data yet</p>
+              ) : (
+                (analytics?.topAlumni || []).slice(0, 5).map((a, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center justify-between p-4 rounded-2xl bg-gradient-to-r from-primary/10 to-purple-500/10"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 rounded-2xl bg-primary flex items-center justify-center text-white font-bold text-sm">
+                        #{i + 1}
+                      </div>
+                      <p className="font-semibold">{a.name}</p>
+                    </div>
+                    <Badge className="bg-primary text-white">
+                      Score: {a.trustScore}
+                    </Badge>
                   </div>
-
-                  <div>
-
-                    <p className="font-semibold">
-
-                      {item.milestone}
-
-                    </p>
-
-                    <p className="text-sm text-muted-foreground flex items-center gap-1">
-
-                      <Calendar className="h-3 w-3" />
-
-                      {item.date}
-
-                    </p>
-
-                  </div>
-
-                </div>
-
-              ))}
-
+                ))
+              )}
             </CardContent>
-
           </Card>
 
         </div>
 
       </main>
-
     </div>
-
   );
-
 };
 
-
-// ==========================================
-// EXPORT
-// ==========================================
 export default AnalyticsPage;

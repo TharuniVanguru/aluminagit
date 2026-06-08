@@ -1,1205 +1,327 @@
+import { Header } from '@/components/layout/Header';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import {
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+  User, Search, MessageCircle, Loader2, RefreshCw,
+  Brain, Star, CheckCircle, Clock, Users, Send, ChevronRight,
+} from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import api from '@/utils/api';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/hooks/use-toast';
 
-import api, { apiGet, apiPost, apiPut, apiPatch, apiDelete } from "@/utils/api";
-import { motion }
-  from "framer-motion";
-
-import { Header }
-  from "@/components/layout/Header";
-
-import {
-  Card,
-  CardContent,
-} from "@/components/ui/card";
-
-import { Button }
-  from "@/components/ui/button";
-
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-
-import { Textarea }
-  from "@/components/ui/textarea";
-
-import { Input }
-  from "@/components/ui/input";
-
-import {
-  Badge,
-} from "@/components/ui/badge";
-
-import {
-  Progress,
-} from "@/components/ui/progress";
-
-import {
-  useToast,
-} from "@/hooks/use-toast";
-
-import {
-
-  Brain,
-  Mail,
-  Briefcase,
-  Sparkles,
-  Send,
-  Search,
-  ShieldCheck,
-  Loader2,
-  MessageCircle,
-  Star,
-  Users,
-  Award,
-  TrendingUp,
-  Clock3,
-  ArrowRight,
-  GraduationCap,
-  CheckCircle2,
-
-} from "lucide-react";
-
-import {
-  useNavigate,
-} from "react-router-dom";
-
-
-// =====================================
-// INTERFACE
-// =====================================
-interface Alumni {
-
-  _id: string;
-
-  name: string;
-
-  domain: string;
-
-  email: string;
-
-  bio?: string;
-
-  company?: string;
-
-  experience?: string;
-
-  skills?: string[];
-
-  trustScore?: number;
-
-  availability?: string;
-
-}
-
-
-// =====================================
-// COMPONENT
-// =====================================
 const MentorshipPage = () => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { toast } = useToast();
 
-  const navigate =
-    useNavigate();
+  const [mentors, setMentors] = useState<any[]>([]);
+  const [myRequests, setMyRequests] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [domainFilter, setDomainFilter] = useState('All');
+  const [sendingId, setSendingId] = useState<string | null>(null);
 
-  const { toast } =
-    useToast();
+  const domains = ['All', 'Web Development', 'AI/ML', 'Data Science', 'Cloud', 'Mobile', 'Cybersecurity', 'DevOps'];
 
+  // ========================================
+  // FETCH — /users/alumni (FIXED endpoint)
+  // ========================================
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      const [usersRes, mentorshipRes] = await Promise.allSettled([
+        api.get('/users/alumni'),     // ← FIXED: was /users?role=alumni
+        api.get('/mentorship'),
+      ]);
 
-  // =====================================
-  // STATES
-  // =====================================
-  const [
-
-    alumni,
-    setAlumni,
-
-  ] = useState<Alumni[]>([]);
-
-
-  const [
-
-    search,
-    setSearch,
-
-  ] = useState("");
-
-
-  const [
-
-    selectedDomain,
-    setSelectedDomain,
-
-  ] = useState("All");
-
-
-  const [
-
-    selectedMentor,
-    setSelectedMentor,
-
-  ] = useState<Alumni | null>(
-    null
-  );
-
-
-  const [
-
-    message,
-    setMessage,
-
-  ] = useState("");
-
-
-  const [
-
-    domain,
-    setDomain,
-
-  ] = useState("");
-
-
-  const [
-
-    loading,
-    setLoading,
-
-  ] = useState(false);
-
-
-  const [
-
-    sending,
-    setSending,
-
-  ] = useState(false);
-
-
-  const [
-
-    error,
-    setError,
-
-  ] = useState("");
-
-
-  // =====================================
-  // FETCH ALUMNI
-  // =====================================
-  const fetchAlumni =
-    async () => {
-
-      try {
-
-        setLoading(true);
-
-        const response =
-          await api.get(
-            "/profile/alumni"
-          );
-
-
-        // SORT BY TRUST SCORE
-        const sorted =
-          response.data.sort(
-
-            (
-              a: Alumni,
-              b: Alumni
-            ) =>
-
-              (b.trustScore || 0) -
-              (a.trustScore || 0)
-
-          );
-
-        setAlumni(
-          sorted
-        );
-
+      if (usersRes.status === 'fulfilled') {
+        const data = usersRes.value.data;
+        // Backend returns { success, total, alumni: [...] }
+        const list = data?.alumni || data?.users || (Array.isArray(data) ? data : []);
+        setMentors(list);
       }
 
-      catch (error) {
-
-        console.log(error);
-
-        setError(
-          "Failed to load mentors"
-        );
-
+      if (mentorshipRes.status === 'fulfilled') {
+        const data = mentorshipRes.value.data;
+        const list = data?.mentorships || data?.data || (Array.isArray(data) ? data : []);
+        setMyRequests(list);
       }
+    } catch (error) {
+      console.log('MENTORSHIP PAGE ERROR:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-      finally {
+  useEffect(() => { fetchData(); }, []);
 
-        setLoading(false);
+  // ========================================
+  // CHECK IF ALREADY REQUESTED
+  // ========================================
+  const hasRequested = (alumniId: string) => {
+    return myRequests.some((r) => {
+      const aId = typeof r.alumni === 'string' ? r.alumni : r.alumni?._id;
+      const mId = typeof r.mentor === 'string' ? r.mentor : r.mentor?._id;
+      const id = aId || mId;
+      return id === alumniId && (r.status === 'Pending' || r.status === 'pending' || r.status === 'Accepted' || r.status === 'accepted');
+    });
+  };
 
-      }
-
-    };
-
-
-  // =====================================
-  // FILTERED ALUMNI
-  // =====================================
-  const filteredAlumni =
-    useMemo(() => {
-
-      return alumni.filter(
-
-        (mentor) => {
-
-          const matchesSearch =
-
-            mentor.name
-              ?.toLowerCase()
-              .includes(
-                search.toLowerCase()
-              ) ||
-
-            mentor.domain
-              ?.toLowerCase()
-              .includes(
-                search.toLowerCase()
-              ) ||
-
-            mentor.skills?.some(
-
-              (skill) =>
-
-                skill
-                  .toLowerCase()
-                  .includes(
-                    search.toLowerCase()
-                  )
-
-            );
-
-
-          const matchesDomain =
-
-            selectedDomain ===
-              "All" ||
-
-            mentor.domain ===
-              selectedDomain;
-
-
-          return (
-            matchesSearch &&
-            matchesDomain
-          );
-
-        }
-
-      );
-
-    }, [
-
-      alumni,
-      search,
-      selectedDomain,
-
-    ]);
-
-
-  // =====================================
-  // UNIQUE DOMAINS
-  // =====================================
-  const domains =
-    [
-
-      "All",
-
-      ...new Set(
-        alumni.map(
-          (a) =>
-            a.domain
-        )
-      ),
-
-    ];
-
-
-  // =====================================
+  // ========================================
   // SEND REQUEST
-  // =====================================
-  const sendRequest =
-    async () => {
+  // ========================================
+  const sendRequest = async (alumniId: string, alumniName: string) => {
+    try {
+      setSendingId(alumniId);
+      await api.post('/mentorship/request', {
+        mentorId: alumniId,
+        alumniId,
+        message: `Hi ${alumniName}, I would like to request mentorship guidance from you.`,
+        domain: user?.domain || '',
+        mentorshipType: 'General Mentorship',
+      });
+      toast({ title: 'Request Sent!', description: `Mentorship request sent to ${alumniName}` });
+      await fetchData();
+    } catch (error: any) {
+      const msg = error?.response?.data?.message || 'Failed to send request';
+      toast({ title: 'Error', description: msg, variant: 'destructive' });
+    } finally {
+      setSendingId(null);
+    }
+  };
 
-      if (
-        !selectedMentor
-      ) return;
+  const filteredMentors = useMemo(() => {
+    return mentors.filter((m) => {
+      const q = searchQuery.toLowerCase();
+      const matchSearch = !q ||
+        m.name?.toLowerCase().includes(q) ||
+        m.domain?.toLowerCase().includes(q) ||
+        m.company?.toLowerCase().includes(q) ||
+        m.skills?.some((s: string) => s.toLowerCase().includes(q));
+      const matchDomain = domainFilter === 'All' || m.domain?.toLowerCase().includes(domainFilter.toLowerCase());
+      return matchSearch && matchDomain;
+    });
+  }, [mentors, searchQuery, domainFilter]);
 
-      try {
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="flex items-center justify-center h-[80vh]">
+          <div className="text-center">
+            <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+            <h2 className="text-2xl font-bold">Loading Mentors...</h2>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
-        setSending(true);
-
-        const userInfo =
-          JSON.parse(
-
-            localStorage.getItem(
-              "userInfo"
-            ) || "{}"
-
-          );
-
-        await api.post(
-
-          "/mentorship/request",
-
-          {
-
-            alumniId:
-              selectedMentor._id,
-
-            alumniName:
-              selectedMentor.name,
-
-            message,
-
-            domain,
-
-          },
-
-          {
-
-            headers: {
-
-              Authorization:
-                `Bearer ${userInfo.token}`,
-
-            },
-
-          }
-
-        );
-
-
-        toast({
-
-          title:
-            "Mentorship Request Sent 🚀",
-
-          description:
-            `Request successfully sent to ${selectedMentor.name}`,
-
-        });
-
-
-        setMessage("");
-
-        setDomain("");
-
-        setSelectedMentor(
-          null
-        );
-
-      }
-
-      catch (error: any) {
-
-        console.log(error);
-
-        toast({
-
-          title:
-            "Request Failed",
-
-          description:
-
-            error.response?.data?.message ||
-
-            "Something went wrong",
-
-          variant:
-            "destructive",
-
-        });
-
-      }
-
-      finally {
-
-        setSending(false);
-
-      }
-
-    };
-
-
-  // =====================================
-  // LOAD
-  // =====================================
-  useEffect(() => {
-
-    fetchAlumni();
-
-  }, []);
-
-
-  // =====================================
-  // UI
-  // =====================================
   return (
-
     <div className="min-h-screen bg-background">
-
       <Header />
+      <main className="max-w-7xl mx-auto px-4 py-6">
 
-      <div className="max-w-7xl mx-auto px-4 py-8">
-
-
-        {/* ================================= */}
         {/* HERO */}
-        {/* ================================= */}
-        <motion.div
-
-          initial={{
-            opacity: 0,
-            y: 20,
-          }}
-
-          animate={{
-            opacity: 1,
-            y: 0,
-          }}
-
-          transition={{
-            duration: 0.5,
-          }}
-
-          className="mb-10"
-
-        >
-
-          <div className="rounded-[32px] overflow-hidden bg-gradient-to-r from-primary via-violet-600 to-pink-500 text-white shadow-2xl relative">
-
-            <div className="absolute inset-0 bg-black/10" />
-
-            <div className="relative p-8 md:p-12">
-
-              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-10">
-
-                {/* LEFT */}
-                <div className="max-w-3xl">
-
-                  <div className="flex items-center gap-5 mb-6">
-
-                    <div className="h-20 w-20 rounded-3xl bg-white/20 backdrop-blur-md flex items-center justify-center">
-
-                      <Brain className="h-10 w-10" />
-
-                    </div>
-
-
-                    <div>
-
-                      <h1 className="text-4xl md:text-5xl font-bold">
-
-                        Alumni Mentorship
-
-                      </h1>
-
-                      <p className="text-white/90 text-lg mt-2">
-
-                        Connect with expert alumni mentors and accelerate your career growth
-
-                      </p>
-
-                    </div>
-
-                  </div>
-
-
-                  <p className="text-white/90 text-lg leading-8">
-
-                    Get personalized mentorship for placements,
-                    interviews, resume building, projects,
-                    startups, higher studies, and career guidance.
-
-                  </p>
-
-
-                  {/* BADGES */}
-                  <div className="flex flex-wrap gap-3 mt-8">
-
-                    <Badge className="bg-white/20 border-0 text-white px-4 py-2">
-
-                      <Users className="h-4 w-4 mr-2" />
-
-                      Expert Mentors
-
-                    </Badge>
-
-
-                    <Badge className="bg-white/20 border-0 text-white px-4 py-2">
-
-                      <GraduationCap className="h-4 w-4 mr-2" />
-
-                      Alumni Network
-
-                    </Badge>
-
-
-                    <Badge className="bg-white/20 border-0 text-white px-4 py-2">
-
-                      <ShieldCheck className="h-4 w-4 mr-2" />
-
-                      Verified Profiles
-
-                    </Badge>
-
-                  </div>
-
-                </div>
-
-
-                {/* RIGHT */}
-                <div className="grid grid-cols-2 gap-4">
-
-                  <div className="bg-white/10 backdrop-blur-md rounded-3xl p-6 text-center">
-
-                    <h2 className="text-3xl font-bold">
-
-                      {alumni.length}
-
-                    </h2>
-
-                    <p className="text-white/80 text-sm mt-1">
-
-                      Mentors
-
-                    </p>
-
-                  </div>
-
-
-                  <div className="bg-white/10 backdrop-blur-md rounded-3xl p-6 text-center">
-
-                    <h2 className="text-3xl font-bold">
-
-                      24h
-
-                    </h2>
-
-                    <p className="text-white/80 text-sm mt-1">
-
-                      Avg Response
-
-                    </p>
-
-                  </div>
-
-
-                  <div className="bg-white/10 backdrop-blur-md rounded-3xl p-6 text-center">
-
-                    <h2 className="text-3xl font-bold">
-
-                      10k+
-
-                    </h2>
-
-                    <p className="text-white/80 text-sm mt-1">
-
-                      Students Guided
-
-                    </p>
-
-                  </div>
-
-
-                  <div className="bg-white/10 backdrop-blur-md rounded-3xl p-6 text-center">
-
-                    <h2 className="text-3xl font-bold">
-
-                      98%
-
-                    </h2>
-
-                    <p className="text-white/80 text-sm mt-1">
-
-                      Success Rate
-
-                    </p>
-
-                  </div>
-
-                </div>
-
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 text-white shadow-2xl mb-8 p-8">
+          <div className="absolute inset-0 bg-black/10" />
+          <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+            <div>
+              <div className="flex items-center gap-3 mb-3">
+                <Brain className="h-8 w-8 text-yellow-300" />
+                <Badge className="bg-white/20 border-0 text-white">Alumni Mentorship</Badge>
               </div>
-
+              <h1 className="text-4xl font-bold mb-2">Find Your Mentor</h1>
+              <p className="text-white/90 text-lg max-w-xl">
+                Connect with expert alumni mentors and accelerate your career growth.
+              </p>
             </div>
-
+            <div className="grid grid-cols-2 gap-4">
+              {[
+                { label: 'Total Mentors', value: mentors.length },
+                { label: 'Available Now', value: mentors.filter(m => m.mentorshipAvailable).length },
+                { label: 'My Requests', value: myRequests.length },
+                { label: 'Accepted', value: myRequests.filter(r => r.status === 'Accepted' || r.status === 'accepted').length },
+              ].map((stat) => (
+                <div key={stat.label} className="bg-white/10 rounded-2xl p-4 text-center">
+                  <p className="text-2xl font-bold">{stat.value}</p>
+                  <p className="text-white/80 text-sm">{stat.label}</p>
+                </div>
+              ))}
+            </div>
           </div>
-
-        </motion.div>
-
-
-        {/* ================================= */}
-        {/* SEARCH + FILTER */}
-        {/* ================================= */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-10">
-
-          {/* SEARCH */}
-          <div className="md:col-span-3 relative">
-
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-
-            <Input
-
-              placeholder="Search mentors by name, domain, or skills..."
-
-              className="pl-12 h-14 rounded-2xl"
-
-              value={search}
-
-              onChange={(e) =>
-                setSearch(
-                  e.target.value
-                )
-              }
-
-            />
-
-          </div>
-
-
-          {/* FILTER */}
-          <select
-
-            className="border border-input rounded-2xl h-14 px-4 bg-background"
-
-            value={selectedDomain}
-
-            onChange={(e) =>
-              setSelectedDomain(
-                e.target.value
-              )
-            }
-
-          >
-
-            {domains.map(
-              (item) => (
-
-                <option
-                  key={item}
-                >
-
-                  {item}
-
-                </option>
-
-              )
-            )}
-
-          </select>
-
         </div>
 
-
-        {/* ================================= */}
-        {/* ERROR */}
-        {/* ================================= */}
-        {error && (
-
-          <div className="bg-red-100 text-red-600 p-4 rounded-2xl mb-6">
-
-            {error}
-
+        {/* SEARCH + FILTER */}
+        <div className="flex flex-col md:flex-row gap-4 mb-6">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Input
+              placeholder="Search mentors by name, domain, or skills..."
+              className="pl-10 h-12 rounded-xl"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
           </div>
+          <select
+            className="h-12 rounded-xl border px-4 bg-background text-foreground"
+            value={domainFilter}
+            onChange={(e) => setDomainFilter(e.target.value)}
+          >
+            {domains.map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
+          <Button variant="outline" onClick={fetchData}>
+            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
+          </Button>
+        </div>
 
-        )}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-
-        {/* ================================= */}
-        {/* LOADING */}
-        {/* ================================= */}
-        {loading ? (
-
-          <div className="flex flex-col items-center justify-center py-24">
-
-            <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
-
-            <h2 className="text-2xl font-bold">
-
-              Loading Mentors...
-
+          {/* MENTOR LIST */}
+          <div className="lg:col-span-2 space-y-4">
+            <h2 className="text-xl font-bold">
+              {filteredMentors.length} Mentor{filteredMentors.length !== 1 ? 's' : ''} Found
             </h2>
 
-          </div>
-
-        ) : filteredAlumni.length === 0 ? (
-
-          <div className="text-center py-24">
-
-            <Sparkles className="h-16 w-16 mx-auto text-primary mb-5" />
-
-            <h2 className="text-3xl font-bold mb-3">
-
-              No Mentors Found
-
-            </h2>
-
-            <p className="text-muted-foreground">
-
-              Try changing filters or search query
-
-            </p>
-
-          </div>
-
-        ) : (
-
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
-
-            {filteredAlumni.map(
-              (
-                mentor,
-                index
-              ) => (
-
-                <motion.div
-
-                  key={mentor._id}
-
-                  initial={{
-                    opacity: 0,
-                    y: 20,
-                  }}
-
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                  }}
-
-                  transition={{
-                    duration: 0.4,
-                    delay: index * 0.05,
-                  }}
-
-                >
-
-                  <Card className="rounded-[32px] shadow-2xl border-0 overflow-hidden hover:-translate-y-1 transition-all duration-300">
-
-                    {/* TOP */}
-                    <div className="bg-gradient-to-r from-primary to-purple-600 text-white p-7">
-
-                      <div className="flex items-start justify-between">
-
-                        <div>
-
-                          <h2 className="text-2xl font-bold">
-
-                            {mentor.name}
-
-                          </h2>
-
-                          <p className="text-white/90 mt-1">
-
-                            {mentor.company ||
-
-                              mentor.domain ||
-
-                              "Mentor"}
-
-                          </p>
-
+            {filteredMentors.length === 0 ? (
+              <Card className="border-0 shadow-md">
+                <CardContent className="py-16 text-center">
+                  <Users className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-xl font-bold mb-2">No Mentors Found</h3>
+                  <p className="text-muted-foreground">
+                    {searchQuery || domainFilter !== 'All'
+                      ? 'Try different search terms or filters.'
+                      : 'No alumni mentors registered yet.'}
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              filteredMentors.map((mentor) => {
+                const requested = hasRequested(mentor._id);
+                const isSending = sendingId === mentor._id;
+                return (
+                  <Card key={mentor._id} className="border-0 shadow-md hover:shadow-xl transition-all">
+                    <CardContent className="p-6">
+                      <div className="flex items-start gap-4">
+                        <div className="h-16 w-16 rounded-full bg-gradient-to-r from-primary to-purple-600 flex items-center justify-center flex-shrink-0">
+                          {mentor.profileImage ? (
+                            <img src={mentor.profileImage} className="h-16 w-16 rounded-full object-cover" />
+                          ) : (
+                            <User className="h-8 w-8 text-white" />
+                          )}
                         </div>
-
-
-                        <div className="h-16 w-16 rounded-3xl bg-white/20 flex items-center justify-center">
-
-                          <Briefcase className="h-8 w-8" />
-
-                        </div>
-
-                      </div>
-
-                    </div>
-
-
-                    {/* CONTENT */}
-                    <CardContent className="p-7">
-
-                      {/* BIO */}
-                      <p className="text-muted-foreground mb-6 leading-7 line-clamp-4">
-
-                        {mentor.bio ||
-
-                          "Experienced alumni mentor helping students achieve career success."}
-
-                      </p>
-
-
-                      {/* STATS */}
-                      <div className="grid grid-cols-2 gap-4 mb-6">
-
-                        <div className="rounded-2xl bg-primary/5 p-4">
-
-                          <div className="flex items-center gap-2 mb-2">
-
-                            <ShieldCheck className="h-4 w-4 text-green-600" />
-
-                            <span className="text-sm">
-
-                              Trust Score
-
-                            </span>
-
+                        <div className="flex-1">
+                          <div className="flex flex-wrap items-center gap-2 mb-1">
+                            <h3 className="text-xl font-bold">{mentor.name}</h3>
+                            {mentor.mentorshipAvailable ? (
+                              <Badge className="bg-green-100 text-green-700">
+                                <CheckCircle className="h-3 w-3 mr-1" /> Available
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary">
+                                <Clock className="h-3 w-3 mr-1" /> Busy
+                              </Badge>
+                            )}
+                            {mentor.isVerified && <Badge className="bg-blue-100 text-blue-700">Verified</Badge>}
                           </div>
-
-                          <p className="text-2xl font-bold text-green-600">
-
-                            {mentor.trustScore || 80}
-
+                          <p className="text-muted-foreground mb-2">
+                            {mentor.jobRole || 'Alumni'}{mentor.company ? ` at ${mentor.company}` : ''}
                           </p>
-
-                        </div>
-
-
-                        <div className="rounded-2xl bg-primary/5 p-4">
-
-                          <div className="flex items-center gap-2 mb-2">
-
-                            <TrendingUp className="h-4 w-4 text-primary" />
-
-                            <span className="text-sm">
-
-                              Experience
-
-                            </span>
-
+                          <div className="flex flex-wrap gap-2 mb-3 text-sm text-muted-foreground">
+                            {mentor.domain && <span>📌 {mentor.domain}</span>}
+                            {mentor.batch && <span>🎓 Batch {mentor.batch}</span>}
+                            {mentor.branch && <span>🏛 {mentor.branch}</span>}
                           </div>
-
-                          <p className="font-bold">
-
-                            {mentor.experience || "5+ Years"}
-
-                          </p>
-
-                        </div>
-
-                      </div>
-
-
-                      {/* EMAIL */}
-                      <div className="flex items-center gap-2 text-sm mb-4">
-
-                        <Mail className="h-4 w-4 text-primary" />
-
-                        <span>
-
-                          {mentor.email}
-
-                        </span>
-
-                      </div>
-
-
-                      {/* DOMAIN */}
-                      <div className="flex items-center gap-2 text-sm mb-6">
-
-                        <Award className="h-4 w-4 text-primary" />
-
-                        <span>
-
-                          Domain:
-                          {" "}
-
-                          <span className="font-semibold">
-
-                            {mentor.domain || "General"}
-
-                          </span>
-
-                        </span>
-
-                      </div>
-
-
-                      {/* SKILLS */}
-                      <div className="flex flex-wrap gap-2 mb-7">
-
-                        {mentor.skills?.slice(0, 5).map(
-
-                          (skill) => (
-
-                            <Badge
-                              key={skill}
-                              variant="secondary"
-                            >
-
-                              {skill}
-
-                            </Badge>
-
-                          )
-
-                        )}
-
-                      </div>
-
-
-                      {/* PROGRESS */}
-                      <div className="mb-7">
-
-                        <div className="flex items-center justify-between mb-2">
-
-                          <span className="text-sm">
-
-                            Mentor Rating
-
-                          </span>
-
-                          <span className="text-sm font-semibold">
-
-                            {mentor.trustScore || 80}%
-
-                          </span>
-
-                        </div>
-
-                        <Progress
-                          value={mentor.trustScore || 80}
-                          className="h-2"
-                        />
-
-                      </div>
-
-
-                      {/* BUTTONS */}
-                      <div className="grid grid-cols-2 gap-3">
-
-                        <Button
-
-                          variant="outline"
-
-                          className="rounded-2xl h-12"
-
-                          onClick={() =>
-
-                            navigate(
-                              `/student/chat/${mentor._id}`
-                            )
-
-                          }
-
-                        >
-
-                          <MessageCircle className="h-4 w-4 mr-2" />
-
-                          Chat
-
-                        </Button>
-
-
-                        <Dialog>
-
-                          <DialogTrigger asChild>
-
-                            <Button
-
-                              className="rounded-2xl h-12"
-
-                              onClick={() =>
-                                setSelectedMentor(
-                                  mentor
-                                )
-                              }
-
-                            >
-
-                              Request
-
-                              <ArrowRight className="h-4 w-4 ml-2" />
-
-                            </Button>
-
-                          </DialogTrigger>
-
-
-                          <DialogContent className="rounded-[32px]">
-
-                            <DialogHeader>
-
-                              <DialogTitle className="text-2xl">
-
-                                Send Mentorship Request
-
-                              </DialogTitle>
-
-                            </DialogHeader>
-
-
-                            <div className="space-y-5">
-
-                              {/* MENTOR */}
-                              <div className="rounded-2xl bg-primary/5 p-4">
-
-                                <div className="flex items-center gap-3">
-
-                                  <div className="h-12 w-12 rounded-2xl bg-primary text-white flex items-center justify-center">
-
-                                    <Star className="h-5 w-5" />
-
-                                  </div>
-
-                                  <div>
-
-                                    <h3 className="font-bold">
-
-                                      {mentor.name}
-
-                                    </h3>
-
-                                    <p className="text-sm text-muted-foreground">
-
-                                      {mentor.domain}
-
-                                    </p>
-
-                                  </div>
-
-                                </div>
-
-                              </div>
-
-
-                              {/* DOMAIN */}
-                              <Input
-
-                                placeholder="Your interested domain"
-
-                                value={domain}
-
-                                onChange={(e) =>
-                                  setDomain(
-                                    e.target.value
-                                  )
-                                }
-
-                                className="h-12 rounded-2xl"
-
-                              />
-
-
-                              {/* MESSAGE */}
-                              <Textarea
-
-                                placeholder="Write your mentorship request..."
-
-                                value={message}
-
-                                onChange={(e) =>
-                                  setMessage(
-                                    e.target.value
-                                  )
-                                }
-
-                                className="min-h-[180px] rounded-2xl"
-
-                              />
-
-
-                              {/* INFO */}
-                              <div className="rounded-2xl bg-muted/40 p-4 border">
-
-                                <div className="flex items-start gap-3">
-
-                                  <CheckCircle2 className="h-5 w-5 text-green-600 mt-1" />
-
-                                  <div>
-
-                                    <h3 className="font-semibold mb-1">
-
-                                      Tips
-
-                                    </h3>
-
-                                    <p className="text-sm text-muted-foreground leading-6">
-
-                                      Clearly explain your goals, current skills,
-                                      and what type of mentorship you need.
-
-                                    </p>
-
-                                  </div>
-
-                                </div>
-
-                              </div>
-
-
-                              {/* BUTTON */}
-                              <Button
-
-                                className="w-full h-12 rounded-2xl"
-
-                                disabled={sending}
-
-                                onClick={sendRequest}
-
-                              >
-
-                                {sending ? (
-
-                                  <>
-
-                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-
-                                    Sending...
-
-                                  </>
-
-                                ) : (
-
-                                  <>
-
-                                    <Send className="h-4 w-4 mr-2" />
-
-                                    Send Request
-
-                                  </>
-
-                                )}
-
-                              </Button>
-
+                          {mentor.skills?.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mb-3">
+                              {mentor.skills.slice(0, 5).map((s: string) => (
+                                <Badge key={s} variant="outline" className="text-xs">{s}</Badge>
+                              ))}
+                              {mentor.skills.length > 5 && (
+                                <Badge variant="outline" className="text-xs">+{mentor.skills.length - 5}</Badge>
+                              )}
                             </div>
-
-                          </DialogContent>
-
-                        </Dialog>
-
+                          )}
+                          <div className="flex gap-2 mt-3">
+                            <Button
+                              size="sm"
+                              onClick={() => sendRequest(mentor._id, mentor.name)}
+                              disabled={requested || isSending}
+                            >
+                              {isSending ? (
+                                <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                              ) : (
+                                <Send className="h-3 w-3 mr-1" />
+                              )}
+                              {requested ? 'Requested ✓' : 'Request Mentorship'}
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => navigate(`/student/chat/${mentor._id}`)}>
+                              <MessageCircle className="h-3 w-3 mr-1" /> Message
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="text-center hidden md:block">
+                          <div className="h-14 w-14 rounded-full bg-yellow-50 border-2 border-yellow-200 flex items-center justify-center">
+                            <Star className="h-6 w-6 text-yellow-500" />
+                          </div>
+                          <p className="text-sm font-bold mt-1">{mentor.trustScore || 40}</p>
+                          <p className="text-xs text-muted-foreground">Score</p>
+                        </div>
                       </div>
-
                     </CardContent>
-
                   </Card>
-
-                </motion.div>
-
-              )
+                );
+              })
             )}
-
           </div>
 
-        )}
-
-      </div>
-
+          {/* MY REQUESTS SIDEBAR */}
+          <div>
+            <Card className="border-0 shadow-md sticky top-6">
+              <CardContent className="p-6">
+                <h3 className="text-xl font-bold mb-4">My Requests</h3>
+                {myRequests.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">No mentorship requests sent yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {myRequests.map((req) => {
+                      const name =
+                        req.mentor?.name || req.alumni?.name || req.alumniName || 'Alumni';
+                      const status = req.status || 'pending';
+                      return (
+                        <div key={req._id} className="p-3 rounded-xl border bg-muted/30">
+                          <div className="flex items-center justify-between mb-1">
+                            <p className="font-semibold text-sm">{name}</p>
+                            <Badge className={
+                              status === 'accepted' || status === 'Accepted' ? 'bg-green-100 text-green-700' :
+                              status === 'rejected' || status === 'Rejected' ? 'bg-red-100 text-red-700' :
+                              'bg-yellow-100 text-yellow-700'
+                            }>
+                              {status.charAt(0).toUpperCase() + status.slice(1)}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {req.mentorshipType || 'General Mentorship'}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                <Button className="w-full mt-4" variant="outline" onClick={() => navigate('/student/guidance')}>
+                  View All <ChevronRight className="h-4 w-4 ml-1" />
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </main>
     </div>
-
   );
-
 };
-
 
 export default MentorshipPage;

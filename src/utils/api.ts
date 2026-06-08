@@ -3,366 +3,126 @@ import axios, {
   InternalAxiosRequestConfig,
 } from "axios";
 
-
 // ==========================================
-// BASE URL
+// BASE URL — always ends WITHOUT trailing slash
 // ==========================================
 const BASE_URL =
-  import.meta.env.VITE_API_URL ||
-  "http://localhost:5000";
-
+  (import.meta.env.VITE_API_URL || "http://localhost:5000") + "/api";
 
 // ==========================================
 // AXIOS INSTANCE
 // ==========================================
 const api = axios.create({
-
   baseURL: BASE_URL,
-
   withCredentials: true,
-
   timeout: 20000,
-
   headers: {
-
-    "Content-Type":
-      "application/json",
-
+    "Content-Type": "application/json",
   },
-
 });
 
-
 // ==========================================
-// PUBLIC ROUTES
+// PUBLIC ROUTES (no redirect on 401)
 // ==========================================
 const publicRoutes = [
-
   "/login",
-
   "/register",
-
   "/forgot-password",
-
   "/verify-otp",
-
   "/reset-password",
-
 ];
-
 
 // ==========================================
 // CLEAR AUTH DATA
 // ==========================================
 const clearAuthData = () => {
-
-  localStorage.removeItem(
-    "token"
-  );
-
-  localStorage.removeItem(
-    "userInfo"
-  );
-
-  delete api.defaults.headers.common[
-    "Authorization"
-  ];
-
+  localStorage.removeItem("token");
+  localStorage.removeItem("userInfo");
+  delete api.defaults.headers.common["Authorization"];
 };
 
-
 // ==========================================
-// REQUEST INTERCEPTOR
+// REQUEST INTERCEPTOR — attach JWT
 // ==========================================
 api.interceptors.request.use(
-
-  (
-    config: InternalAxiosRequestConfig
-  ) => {
-
+  (config: InternalAxiosRequestConfig) => {
     try {
-
-      // ====================================
-      // GET TOKEN
-      // ====================================
-      const token =
-        localStorage.getItem(
-          "token"
-        );
-
-
-      // ====================================
-      // ATTACH TOKEN
-      // ====================================
-      if (
-
-        token &&
-
-        config.headers
-
-      ) {
-
-        config.headers.Authorization =
-          `Bearer ${token}`;
-
+      const token = localStorage.getItem("token");
+      if (token && config.headers) {
+        config.headers.Authorization = `Bearer ${token}`;
       }
-
+    } catch (error) {
+      console.log("REQUEST INTERCEPTOR ERROR:", error);
     }
-
-    catch (error) {
-
-      console.log(
-
-        "REQUEST INTERCEPTOR ERROR:",
-
-        error
-
-      );
-
-    }
-
     return config;
-
   },
-
-  (error) => {
-
-    return Promise.reject(
-      error
-    );
-
-  }
-
+  (error) => Promise.reject(error)
 );
-
 
 // ==========================================
 // RESPONSE INTERCEPTOR
 // ==========================================
 api.interceptors.response.use(
-
   (response) => response,
-
-  async (
-    error: AxiosError<any>
-  ) => {
-
-    // ====================================
-    // NETWORK ERROR
-    // ====================================
+  async (error: AxiosError<any>) => {
+    // Network error
     if (!error.response) {
-
-      console.log(
-        "NETWORK ERROR"
-      );
-
+      console.log("NETWORK ERROR — is backend running on port 5000?");
       return Promise.reject({
-
         success: false,
-
-        message:
-          "Server unreachable",
-
+        message: "Server unreachable. Make sure backend is running.",
       });
-
     }
 
+    const status = error.response.status;
 
-    // ====================================
-    // STATUS CODE
-    // ====================================
-    const status =
-      error.response.status;
-
-
-    // ====================================
-    // 401 UNAUTHORIZED
-    // ====================================
     if (status === 401) {
-
-      console.log(
-
-        "TOKEN EXPIRED OR INVALID"
-
-      );
-
-
-      // ==================================
-      // CLEAR AUTH
-      // ==================================
+      console.log("401 — Token expired or invalid");
       clearAuthData();
-
-
-      // ==================================
-      // REDIRECT
-      // ==================================
-      const currentPath =
-        window.location.pathname;
-
-
-      if (
-
-        !publicRoutes.includes(
-          currentPath
-        )
-
-      ) {
-
-        window.location.href =
-          "/login";
-
+      const currentPath = window.location.pathname;
+      if (!publicRoutes.includes(currentPath)) {
+        window.location.href = "/login";
       }
-
     }
 
-
-    // ====================================
-    // 403 FORBIDDEN
-    // ====================================
     if (status === 403) {
-
-      console.log(
-        "ACCESS DENIED"
-      );
-
+      console.log("403 — Access denied");
     }
 
-
-    // ====================================
-    // 404 NOT FOUND
-    // ====================================
-    if (status === 404) {
-
-      console.log(
-        "RESOURCE NOT FOUND"
-      );
-
-    }
-
-
-    // ====================================
-    // 500 SERVER ERROR
-    // ====================================
     if (status >= 500) {
-
-      console.log(
-        "SERVER ERROR"
-      );
-
+      console.log("500 — Server error:", error.response.data?.message);
     }
 
-
-    return Promise.reject(
-      error
-    );
-
+    return Promise.reject(error);
   }
-
 );
 
-
 // ==========================================
-// API GET
+// HELPER METHODS
 // ==========================================
-export const apiGet =
-  async (
-    url: string
-  ) => {
+export const apiGet = async (url: string) => {
+  const response = await api.get(url);
+  return response.data;
+};
 
-    const response =
-      await api.get(url);
+export const apiPost = async (url: string, data?: any) => {
+  const response = await api.post(url, data);
+  return response.data;
+};
 
-    return response.data;
+export const apiPut = async (url: string, data?: any) => {
+  const response = await api.put(url, data);
+  return response.data;
+};
 
-  };
+export const apiPatch = async (url: string, data?: any) => {
+  const response = await api.patch(url, data);
+  return response.data;
+};
 
+export const apiDelete = async (url: string) => {
+  const response = await api.delete(url);
+  return response.data;
+};
 
-// ==========================================
-// API POST
-// ==========================================
-export const apiPost =
-  async (
-
-    url: string,
-
-    data?: any
-
-  ) => {
-
-    const response =
-      await api.post(
-        url,
-        data
-      );
-
-    return response.data;
-
-  };
-
-
-// ==========================================
-// API PUT
-// ==========================================
-export const apiPut =
-  async (
-
-    url: string,
-
-    data?: any
-
-  ) => {
-
-    const response =
-      await api.put(
-        url,
-        data
-      );
-
-    return response.data;
-
-  };
-
-
-// ==========================================
-// API PATCH
-// ==========================================
-export const apiPatch =
-  async (
-
-    url: string,
-
-    data?: any
-
-  ) => {
-
-    const response =
-      await api.patch(
-        url,
-        data
-      );
-
-    return response.data;
-
-  };
-
-
-// ==========================================
-// API DELETE
-// ==========================================
-export const apiDelete =
-  async (
-    url: string
-  ) => {
-
-    const response =
-      await api.delete(url);
-
-    return response.data;
-
-  };
-
-
-// ==========================================
-// EXPORT
-// ==========================================
 export default api;
