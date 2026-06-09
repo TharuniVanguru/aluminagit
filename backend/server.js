@@ -776,7 +776,8 @@ app.use(
   guidanceRoutes
 );
 
-app.use("/ml", mlRoutes);
+app.use("/api/ml", mlRoutes);
+app.use("/ml", mlRoutes);;
 
 app.use(
   "/api/recommendations",

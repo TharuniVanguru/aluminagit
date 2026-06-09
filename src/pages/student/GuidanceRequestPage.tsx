@@ -9,8 +9,21 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  AlertCircle, Send, Loader2, Sparkles, BookOpen, Brain, Briefcase,
-  Code, Rocket, CheckCircle2, GraduationCap, Target, Clock3, Star, Users,
+  AlertCircle,
+  Send,
+  Loader2,
+  Sparkles,
+  BookOpen,
+  Brain,
+  Briefcase,
+  Code,
+  Rocket,
+  CheckCircle2,
+  GraduationCap,
+  Target,
+  Clock3,
+  Star,
+  Users,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -19,7 +32,6 @@ import { useToast } from "@/hooks/use-toast";
 // COMPONENT
 // ==========================================
 const GuidanceRequestPage = () => {
-
   const navigate = useNavigate();
   const { alumniId } = useParams();
   const { toast } = useToast();
@@ -37,12 +49,25 @@ const GuidanceRequestPage = () => {
 
   // ========================================
   // SEND REQUEST
-  // api instance already attaches Bearer token automatically
-  // DO NOT manually pass Authorization header
+  // api.ts already adds:
+  // base URL = http://localhost:5000/api
+  // Authorization Bearer token
+  //
+  // Backend route:
+  // POST /api/guidance/request
+  // So frontend should call:
+  // api.post("/guidance/request", ...)
   // ========================================
   const sendRequest = async () => {
     try {
       setError("");
+
+      if (!alumniId) {
+        setError(
+          "Alumni ID is missing. Please go back to Alumni Directory and select a mentor again."
+        );
+        return;
+      }
 
       if (!domain.trim() || !topic.trim() || !description.trim()) {
         setError("Please fill all fields before submitting.");
@@ -51,14 +76,13 @@ const GuidanceRequestPage = () => {
 
       setLoading(true);
 
-      await api.post("/guidance", {
+      await api.post("/guidance/request", {
         alumniId,
-        domain,
-        topic,
-        description,
+        domain: domain.trim(),
+        topic: topic.trim(),
+        description: description.trim(),
         urgency,
       });
-      // No manual Authorization header — api.ts interceptor handles it
 
       toast({
         title: "Guidance Request Sent 🚀",
@@ -66,10 +90,12 @@ const GuidanceRequestPage = () => {
       });
 
       navigate("/student/dashboard");
-
     } catch (err: any) {
-      console.error(err);
-      setError(err.response?.data?.message || "Failed to send request");
+      console.error("SEND GUIDANCE REQUEST ERROR:", err);
+      setError(
+        err.response?.data?.message ||
+          "Failed to send request. Please try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -89,9 +115,21 @@ const GuidanceRequestPage = () => {
   ];
 
   const stats = [
-    { icon: <Users className="h-7 w-7 text-primary" />, title: "Expert Alumni", value: "1:1 Mentorship" },
-    { icon: <Target className="h-7 w-7 text-green-600" />, title: "Career Growth", value: "Industry Guidance" },
-    { icon: <Star className="h-7 w-7 text-yellow-500" />, title: "Trusted Support", value: "Verified Mentors" },
+    {
+      icon: <Users className="h-7 w-7 text-primary" />,
+      title: "Expert Alumni",
+      value: "1:1 Mentorship",
+    },
+    {
+      icon: <Target className="h-7 w-7 text-green-600" />,
+      title: "Career Growth",
+      value: "Industry Guidance",
+    },
+    {
+      icon: <Star className="h-7 w-7 text-yellow-500" />,
+      title: "Trusted Support",
+      value: "Verified Mentors",
+    },
   ];
 
 
@@ -101,8 +139,8 @@ const GuidanceRequestPage = () => {
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      <div className="max-w-5xl mx-auto px-4 py-8">
 
+      <div className="max-w-5xl mx-auto px-4 py-8">
         {/* HERO */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -112,6 +150,7 @@ const GuidanceRequestPage = () => {
         >
           <div className="rounded-3xl overflow-hidden bg-gradient-to-r from-primary via-purple-600 to-pink-500 text-white shadow-2xl relative">
             <div className="absolute inset-0 bg-black/10" />
+
             <div className="relative p-8 md:p-10">
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
                 <div>
@@ -119,16 +158,24 @@ const GuidanceRequestPage = () => {
                     <div className="h-16 w-16 rounded-3xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
                       <Sparkles className="h-8 w-8" />
                     </div>
+
                     <div>
-                      <h1 className="text-4xl md:text-5xl font-bold">Guidance Request</h1>
-                      <p className="text-white/90 mt-2 text-lg">Connect with experienced alumni mentors</p>
+                      <h1 className="text-4xl md:text-5xl font-bold">
+                        Guidance Request
+                      </h1>
+                      <p className="text-white/90 mt-2 text-lg">
+                        Connect with experienced alumni mentors
+                      </p>
                     </div>
                   </div>
+
                   <p className="text-white/90 leading-8 max-w-3xl text-base">
-                    Ask doubts about career paths, interview preparation, projects, resume reviews,
-                    internships, startups, higher studies, roadmap guidance, and more.
+                    Ask doubts about career paths, interview preparation,
+                    projects, resume reviews, internships, startups, higher
+                    studies, roadmap guidance, and more.
                   </p>
                 </div>
+
                 <div className="hidden lg:flex">
                   <div className="h-40 w-40 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center">
                     <Brain className="h-20 w-20 text-white" />
@@ -144,7 +191,7 @@ const GuidanceRequestPage = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           {stats.map((item, index) => (
             <motion.div
-              key={index}
+              key={item.title}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.1 }}
@@ -154,8 +201,11 @@ const GuidanceRequestPage = () => {
                   <div className="h-16 w-16 rounded-2xl bg-muted flex items-center justify-center">
                     {item.icon}
                   </div>
+
                   <div>
-                    <p className="text-muted-foreground text-sm">{item.title}</p>
+                    <p className="text-muted-foreground text-sm">
+                      {item.title}
+                    </p>
                     <h2 className="text-xl font-bold">{item.value}</h2>
                   </div>
                 </CardContent>
@@ -173,7 +223,6 @@ const GuidanceRequestPage = () => {
         >
           <Card className="shadow-2xl rounded-3xl border-0 overflow-hidden">
             <CardContent className="p-8 space-y-8">
-
               {/* ERROR */}
               {error && (
                 <div className="flex items-center gap-3 bg-red-100 text-red-700 px-5 py-4 rounded-2xl border border-red-200">
@@ -182,21 +231,28 @@ const GuidanceRequestPage = () => {
                 </div>
               )}
 
+
               {/* QUICK TOPICS */}
               <div>
                 <div className="flex items-center gap-3 mb-5">
                   <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center">
                     <Rocket className="h-6 w-6 text-primary" />
                   </div>
+
                   <div>
-                    <h2 className="text-xl font-bold">Popular Guidance Categories</h2>
-                    <p className="text-muted-foreground text-sm">Choose a mentorship category quickly</p>
+                    <h2 className="text-xl font-bold">
+                      Popular Guidance Categories
+                    </h2>
+                    <p className="text-muted-foreground text-sm">
+                      Choose a mentorship category quickly
+                    </p>
                   </div>
                 </div>
+
                 <div className="flex flex-wrap gap-3">
-                  {quickTopics.map((item, index) => (
+                  {quickTopics.map((item) => (
                     <Badge
-                      key={index}
+                      key={item.title}
                       variant="outline"
                       className="px-5 py-3 rounded-2xl cursor-pointer hover:bg-primary hover:text-white transition-all duration-300 text-sm"
                       onClick={() => setTopic(item.title)}
@@ -208,11 +264,14 @@ const GuidanceRequestPage = () => {
                 </div>
               </div>
 
+
               {/* DOMAIN */}
               <div className="space-y-3">
                 <label className="text-sm font-semibold flex items-center gap-2">
-                  <Code className="h-4 w-4 text-primary" /> Domain
+                  <Code className="h-4 w-4 text-primary" />
+                  Domain
                 </label>
+
                 <Input
                   placeholder="Ex: Web Development, AI, Data Science, Cyber Security..."
                   value={domain}
@@ -221,11 +280,14 @@ const GuidanceRequestPage = () => {
                 />
               </div>
 
+
               {/* TOPIC */}
               <div className="space-y-3">
                 <label className="text-sm font-semibold flex items-center gap-2">
-                  <BookOpen className="h-4 w-4 text-primary" /> Guidance Topic
+                  <BookOpen className="h-4 w-4 text-primary" />
+                  Guidance Topic
                 </label>
+
                 <Input
                   placeholder="Ex: Resume Review, Career Roadmap, Interview Prep..."
                   value={topic}
@@ -234,11 +296,14 @@ const GuidanceRequestPage = () => {
                 />
               </div>
 
+
               {/* DESCRIPTION */}
               <div className="space-y-3">
                 <label className="text-sm font-semibold flex items-center gap-2">
-                  <Brain className="h-4 w-4 text-primary" /> Detailed Description
+                  <Brain className="h-4 w-4 text-primary" />
+                  Detailed Description
                 </label>
+
                 <Textarea
                   placeholder="Explain your doubts, goals, or problems clearly so the mentor can help effectively..."
                   value={description}
@@ -247,11 +312,14 @@ const GuidanceRequestPage = () => {
                 />
               </div>
 
+
               {/* URGENCY */}
               <div className="space-y-3">
                 <label className="text-sm font-semibold flex items-center gap-2">
-                  <Clock3 className="h-4 w-4 text-primary" /> Urgency Level
+                  <Clock3 className="h-4 w-4 text-primary" />
+                  Urgency Level
                 </label>
+
                 <select
                   value={urgency}
                   onChange={(e) => setUrgency(e.target.value)}
@@ -263,14 +331,19 @@ const GuidanceRequestPage = () => {
                 </select>
               </div>
 
+
               {/* INFO BOX */}
               <div className="rounded-3xl bg-muted/40 p-6 border">
                 <div className="flex items-start gap-4">
                   <div className="h-12 w-12 rounded-2xl bg-green-100 flex items-center justify-center">
                     <CheckCircle2 className="h-6 w-6 text-green-600" />
                   </div>
+
                   <div>
-                    <h3 className="font-bold text-lg mb-3">Tips for Better Guidance</h3>
+                    <h3 className="font-bold text-lg mb-3">
+                      Tips for Better Guidance
+                    </h3>
+
                     <ul className="text-sm text-muted-foreground space-y-2 leading-7">
                       <li>• Clearly explain your current skill level</li>
                       <li>• Mention your career goals</li>
@@ -282,6 +355,7 @@ const GuidanceRequestPage = () => {
                 </div>
               </div>
 
+
               {/* BUTTON */}
               <Button
                 onClick={sendRequest}
@@ -290,15 +364,16 @@ const GuidanceRequestPage = () => {
               >
                 {loading ? (
                   <div className="flex items-center gap-3">
-                    <Loader2 className="h-5 w-5 animate-spin" /> Sending Request...
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    Sending Request...
                   </div>
                 ) : (
                   <div className="flex items-center gap-3">
-                    <Send className="h-5 w-5" /> Send Guidance Request
+                    <Send className="h-5 w-5" />
+                    Send Guidance Request
                   </div>
                 )}
               </Button>
-
             </CardContent>
           </Card>
         </motion.div>
