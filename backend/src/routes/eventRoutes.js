@@ -1,153 +1,63 @@
-const express =
-  require("express");
+const express = require("express");
 
 const {
-
   createEvent,
-
   getEvents,
-
   getSingleEvent,
-
   updateEvent,
-
   deleteEvent,
-
   registerEvent,
-
+  saveEvent,
+  getMySavedEvents,
+  getMyRegisteredEvents,
+  getMyCreatedEvents,
   getEventAttendees,
+} = require("../controllers/eventController");
 
-} = require(
-  "../controllers/eventController"
-);
+const { protect } = require("../middleware/authMiddleware");
 
-const {
-
-  protect,
-
-} = require(
-  "../middleware/authMiddleware"
-);
-
+const router = express.Router();
 
 // ==========================================
-// ROUTER
+// EVENT LIST
+// Protected so student-specific flags like isSaved and isRegistered can work
 // ==========================================
-const router =
-  express.Router();
-
-
-// ==========================================
-// PUBLIC ROUTES
-// ==========================================
-
+router.get("/", protect, getEvents);
 
 // ==========================================
-// GET ALL EVENTS
+// STUDENT ROUTES
+// Keep these before /:id
 // ==========================================
-router.get(
-
-  "/",
-
-  getEvents
-
-);
-
+router.get("/saved", protect, getMySavedEvents);
+router.get("/registered", protect, getMyRegisteredEvents);
 
 // ==========================================
-// GET SINGLE EVENT
+// ALUMNI ROUTES
+// Keep this before /:id
 // ==========================================
-router.get(
-
-  "/:id",
-
-  getSingleEvent
-
-);
-
-
-// ==========================================
-// PROTECTED ROUTES
-// ==========================================
-
+router.get("/my-events", protect, getMyCreatedEvents);
 
 // ==========================================
 // CREATE EVENT
-// ONLY ALUMNI / ADMIN
 // ==========================================
-router.post(
-
-  "/",
-
-  protect,
-
-  createEvent
-
-);
-
+router.post("/", protect, createEvent);
 
 // ==========================================
-// UPDATE EVENT
-// OWNER OR ADMIN
+// SINGLE EVENT ROUTES
 // ==========================================
-router.put(
-
-  "/:id",
-
-  protect,
-
-  updateEvent
-
-);
-
+router.get("/:id", protect, getSingleEvent);
+router.put("/:id", protect, updateEvent);
+router.delete("/:id", protect, deleteEvent);
 
 // ==========================================
-// DELETE EVENT
-// OWNER OR ADMIN
+// STUDENT ACTIONS
 // ==========================================
-router.delete(
-
-  "/:id",
-
-  protect,
-
-  deleteEvent
-
-);
-
+router.post("/:id/register", protect, registerEvent);
+router.post("/:id/save", protect, saveEvent);
 
 // ==========================================
-// REGISTER FOR EVENT
-// ONLY STUDENTS
+// ALUMNI ATTENDEES
 // ==========================================
-router.post(
+router.get("/:id/attendees", protect, getEventAttendees);
 
-  "/:id/register",
-
-  protect,
-
-  registerEvent
-
-);
-
-
-// ==========================================
-// GET EVENT ATTENDEES
-// OWNER OR ADMIN
-// ==========================================
-router.get(
-
-  "/:id/attendees",
-
-  protect,
-
-  getEventAttendees
-
-);
-
-
-// ==========================================
-// EXPORT ROUTER
-// ==========================================
-module.exports =
-  router;
+module.exports = router;

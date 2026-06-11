@@ -1,622 +1,311 @@
-const mongoose =
-  require("mongoose");
-
+const mongoose = require("mongoose");
 
 // ==========================================
 // ATTENDEE SCHEMA
 // ==========================================
-const attendeeSchema =
-  new mongoose.Schema(
-
-    {
-
-      // ====================================
-      // STUDENT
-      // ====================================
-      student: {
-
-        type:
-          mongoose.Schema.Types.ObjectId,
-
-        ref: "User",
-
-        required: true,
-
-      },
-
-
-      // ====================================
-      // STUDENT INFO
-      // ====================================
-      studentName: {
-
-        type: String,
-
-        trim: true,
-
-      },
-
-      studentEmail: {
-
-        type: String,
-
-        trim: true,
-
-        lowercase: true,
-
-      },
-
-
-      // ====================================
-      // REGISTRATION DATE
-      // ====================================
-      registeredAt: {
-
-        type: Date,
-
-        default: Date.now,
-
-      },
-
-
-      // ====================================
-      // ATTENDANCE
-      // ====================================
-      attended: {
-
-        type: Boolean,
-
-        default: false,
-
-      },
-
-
-      // ====================================
-      // CERTIFICATE
-      // ====================================
-      certificateIssued: {
-
-        type: Boolean,
-
-        default: false,
-
-      },
-
+const attendeeSchema = new mongoose.Schema(
+  {
+    student: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
     },
 
-    {
+    studentName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
 
-      _id: false,
+    studentEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: "",
+    },
 
-    }
+    registeredAt: {
+      type: Date,
+      default: Date.now,
+    },
 
-  );
+    attended: {
+      type: Boolean,
+      default: false,
+    },
 
+    certificateIssued: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  {
+    _id: true,
+  }
+);
 
 // ==========================================
 // EVENT SCHEMA
 // ==========================================
-const eventSchema =
-  new mongoose.Schema(
-
-    {
-
-      // ====================================
-      // EVENT INFO
-      // ====================================
-      title: {
-
-        type: String,
-
-        required: true,
-
-        trim: true,
-
-        maxlength: 200,
-
-        index: true,
-
-      },
-
-      description: {
-
-        type: String,
-
-        required: true,
-
-        trim: true,
-
-        maxlength: 5000,
-
-      },
-
-
-      // ====================================
-      // ORGANIZER
-      // ====================================
-      organizer: {
-
-        type:
-          mongoose.Schema.Types.ObjectId,
-
-        ref: "User",
-
-        required: true,
-
-        index: true,
-
-      },
-
-      organizerName: {
-
-        type: String,
-
-        trim: true,
-
-      },
-
-
-      // ====================================
-      // EVENT TYPE
-      // ====================================
-      type: {
-
-        type: String,
-
-        enum: [
-
-          "Workshop",
-
-          "Webinar",
-
-          "Networking",
-
-          "Hackathon",
-
-          "Mentorship",
-
-          "Seminar",
-
-          "Placement Drive",
-
-          "Alumni Meet",
-
-        ],
-
-        default: "Workshop",
-
-        index: true,
-
-      },
-
-
-      // ====================================
-      // EVENT STATUS
-      // ====================================
-      status: {
-
-        type: String,
-
-        enum: [
-
-          "Upcoming",
-
-          "Ongoing",
-
-          "Completed",
-
-          "Cancelled",
-
-        ],
-
-        default: "Upcoming",
-
-        index: true,
-
-      },
-
-
-      // ====================================
-      // FEATURED EVENT
-      // ====================================
-      isFeatured: {
-
-        type: Boolean,
-
-        default: false,
-
-        index: true,
-
-      },
-
-
-      // ====================================
-      // EVENT VISIBILITY
-      // ====================================
-      visibility: {
-
-        type: String,
-
-        enum: [
-
-          "Public",
-
-          "Private",
-
-        ],
-
-        default: "Public",
-
-      },
-
-
-      // ====================================
-      // DATE & TIME
-      // ====================================
-      date: {
-
-        type: Date,
-
-        required: true,
-
-        index: true,
-
-      },
-
-      time: {
-
-        type: String,
-
-        trim: true,
-
-      },
-
-      duration: {
-
-        type: Number,
-
-        default: 60,
-
-      },
-
-
-      // ====================================
-      // LOCATION
-      // ====================================
-      location: {
-
-        type: String,
-
-        trim: true,
-
-        default: "Online",
-
-      },
-
-      mode: {
-
-        type: String,
-
-        enum: [
-
-          "Online",
-
-          "Offline",
-
-          "Hybrid",
-
-        ],
-
-        default: "Online",
-
-      },
-
-      meetingLink: {
-
-        type: String,
-
-        trim: true,
-
-        default: "",
-
-      },
-
-
-      // ====================================
-      // EVENT MEDIA
-      // ====================================
-      bannerImage: {
-
-        type: String,
-
-        default: "",
-
-      },
-
-
-      // ====================================
-      // REGISTRATION
-      // ====================================
-      registrationDeadline: {
-
-        type: Date,
-
-      },
-
-      maxAttendees: {
-
-        type: Number,
-
-        default: 100,
-
-      },
-
-
-      // ====================================
-      // ATTENDEES
-      // ====================================
-      attendees: [
-
-        attendeeSchema,
-
-      ],
-
-
-      // ====================================
-      // TAGS
-      // ====================================
-      tags: [
-
-        {
-
-          type: String,
-
-          trim: true,
-
-          lowercase: true,
-
-        },
-
-      ],
-
-
-      // ====================================
-      // EVENT RATINGS
-      // ====================================
-      averageRating: {
-
-        type: Number,
-
-        default: 0,
-
-        min: 0,
-
-        max: 5,
-
-      },
-
-      totalRatings: {
-
-        type: Number,
-
-        default: 0,
-
-      },
-
-
-      // ====================================
-      // ANALYTICS
-      // ====================================
-      totalRegistrations: {
-
-        type: Number,
-
-        default: 0,
-
-      },
-
-      attendanceCount: {
-
-        type: Number,
-
-        default: 0,
-
-      },
-
-      totalViews: {
-
-        type: Number,
-
-        default: 0,
-
-      },
-
-
-      // ====================================
-      // ACTIVE STATUS
-      // ====================================
-      isActive: {
-
-        type: Boolean,
-
-        default: true,
-
-        index: true,
-
-      },
-
+const eventSchema = new mongoose.Schema(
+  {
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 200,
+      index: true,
     },
 
-    {
+    description: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 5000,
+    },
 
-      timestamps: true,
+    organizer: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
 
-    }
+    organizerName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
 
-  );
+    // Internal = alumni creates and hosts/posts inside AlumniConnect
+    // External = alumni shares an outside event link
+    eventPostingType: {
+      type: String,
+      enum: [
+        "Internal Event – Create event and post it",
+        "External Event – Post/share outside event",
+      ],
+      default: "Internal Event – Create event and post it",
+      index: true,
+    },
 
+    externalOrganizer: {
+      type: String,
+      trim: true,
+      default: "",
+    },
 
-// ==========================================
-// TEXT SEARCH INDEX
-// ==========================================
-eventSchema.index({
+    externalLink: {
+      type: String,
+      trim: true,
+      default: "",
+    },
 
-  title: "text",
+    type: {
+      type: String,
+      enum: [
+        "Workshop",
+        "Webinar",
+        "Networking",
+        "Hackathon",
+        "Mentorship",
+        "Seminar",
+        "Placement Drive",
+        "Alumni Meet",
+        "Career Talk",
+        "Technical Session",
+      ],
+      default: "Workshop",
+      index: true,
+    },
 
-  description: "text",
+    status: {
+      type: String,
+      enum: ["Upcoming", "Ongoing", "Completed", "Cancelled"],
+      default: "Upcoming",
+      index: true,
+    },
 
-  tags: "text",
+    isFeatured: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
 
-  location: "text",
+    visibility: {
+      type: String,
+      enum: ["Public", "Private"],
+      default: "Public",
+    },
 
-});
+    date: {
+      type: Date,
+      required: true,
+      index: true,
+    },
 
+    time: {
+      type: String,
+      trim: true,
+      default: "",
+    },
 
-// ==========================================
-// COMPOUND INDEXES
-// ==========================================
-eventSchema.index({
+    duration: {
+      type: Number,
+      default: 60,
+    },
 
-  date: 1,
+    location: {
+      type: String,
+      trim: true,
+      default: "Online",
+    },
 
-  status: 1,
+    mode: {
+      type: String,
+      enum: ["Online", "Offline", "Hybrid"],
+      default: "Online",
+    },
 
-});
+    meetingLink: {
+      type: String,
+      trim: true,
+      default: "",
+    },
 
-eventSchema.index({
+    bannerImage: {
+      type: String,
+      default: "",
+    },
 
-  organizer: 1,
+    registrationDeadline: {
+      type: Date,
+      default: null,
+    },
 
-  createdAt: -1,
+    maxAttendees: {
+      type: Number,
+      default: 100,
+    },
 
-});
+    attendees: [attendeeSchema],
 
-eventSchema.index({
+    savedBy: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
 
-  type: 1,
+    tags: [
+      {
+        type: String,
+        trim: true,
+        lowercase: true,
+      },
+    ],
 
-  isActive: 1,
+    averageRating: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 5,
+    },
 
-});
+    totalRatings: {
+      type: Number,
+      default: 0,
+    },
 
-eventSchema.index({
+    totalRegistrations: {
+      type: Number,
+      default: 0,
+    },
 
-  isFeatured: 1,
+    totalSaved: {
+      type: Number,
+      default: 0,
+    },
 
-  createdAt: -1,
+    attendanceCount: {
+      type: Number,
+      default: 0,
+    },
 
-});
+    totalViews: {
+      type: Number,
+      default: 0,
+    },
 
-
-// ==========================================
-// AUTO UPDATE STATUS
-// ==========================================
-eventSchema.pre(
-
-  "save",
-
-  function (next) {
-
-    const now =
-      new Date();
-
-
-    // ====================================
-    // AUTO EVENT STATUS
-    // ====================================
-    if (
-
-      this.date < now &&
-
-      this.status === "Upcoming"
-
-    ) {
-
-      this.status =
-        "Completed";
-
-    }
-
-
-    // ====================================
-    // ANALYTICS
-    // ====================================
-    this.totalRegistrations =
-      this.attendees.length;
-
-    this.attendanceCount =
-      this.attendees.filter(
-
-        (attendee) =>
-
-          attendee.attended
-
-      ).length;
-
-
-    next();
-
+    isActive: {
+      type: Boolean,
+      default: true,
+      index: true,
+    },
+  },
+  {
+    timestamps: true,
   }
-
 );
 
-
 // ==========================================
-// CHECK STUDENT REGISTERED
+// INDEXES
 // ==========================================
-eventSchema.methods.isRegistered =
-  function (studentId) {
-
-    return this.attendees.some(
-
-      (attendee) =>
-
-        attendee.student.toString()
-
-        ===
-
-        studentId.toString()
-
-    );
-
-  };
-
-
-// ==========================================
-// AVAILABLE SEATS
-// ==========================================
-eventSchema.virtual(
-
-  "availableSeats"
-
-).get(function () {
-
-  return (
-
-    this.maxAttendees -
-
-    this.attendees.length
-
-  );
-
+eventSchema.index({
+  title: "text",
+  description: "text",
+  tags: "text",
+  location: "text",
+  externalOrganizer: "text",
 });
 
+eventSchema.index({ date: 1, status: 1 });
+eventSchema.index({ organizer: 1, createdAt: -1 });
+eventSchema.index({ type: 1, isActive: 1 });
+eventSchema.index({ isFeatured: 1, createdAt: -1 });
+eventSchema.index({ eventPostingType: 1, isActive: 1 });
+
+// ==========================================
+// AUTO UPDATE COUNTS AND STATUS
+// IMPORTANT: Do not use next()
+// ==========================================
+eventSchema.pre("save", function () {
+  const now = new Date();
+
+  if (this.date < now && this.status === "Upcoming") {
+    this.status = "Completed";
+  }
+
+  this.totalRegistrations = this.attendees?.length || 0;
+  this.totalSaved = this.savedBy?.length || 0;
+  this.attendanceCount =
+    this.attendees?.filter((attendee) => attendee.attended).length || 0;
+});
+
+// ==========================================
+// METHODS
+// ==========================================
+eventSchema.methods.isRegistered = function (studentId) {
+  return this.attendees.some(
+    (attendee) => attendee.student.toString() === studentId.toString()
+  );
+};
+
+eventSchema.methods.isSavedBy = function (studentId) {
+  return this.savedBy.some((id) => id.toString() === studentId.toString());
+};
+
+// ==========================================
+// VIRTUALS
+// ==========================================
+eventSchema.virtual("availableSeats").get(function () {
+  return this.maxAttendees - this.attendees.length;
+});
 
 // ==========================================
 // MODEL
 // ==========================================
-const Event =
-  mongoose.model(
+const Event = mongoose.model("Event", eventSchema);
 
-    "Event",
-
-    eventSchema
-
-  );
-
-
-// ==========================================
-// EXPORT
-// ==========================================
-module.exports =
-  Event;
+module.exports = Event;
