@@ -110,8 +110,8 @@ const NotificationsPage = () => {
         navigate(`/${role}/chat/${notification.sender?._id || notification.sender}`);
         break;
       case "job":
-        navigate(`/${role}/jobs`);
-        break;
+  navigate(role === "alumni" ? "/alumni/post-job?tab=posted" : "/student/jobs");
+  break;
       case "event":
         navigate(`/${role}/events`);
         break;

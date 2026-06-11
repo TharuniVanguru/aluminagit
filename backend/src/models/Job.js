@@ -1,701 +1,280 @@
-const mongoose =
-  require("mongoose");
-
+const mongoose = require("mongoose");
 
 // ==========================================
 // APPLICATION SCHEMA
 // ==========================================
-const applicationSchema =
-  mongoose.Schema(
-
-    {
-
-      // ====================================
-      // STUDENT
-      // ====================================
-      student: {
-
-        type:
-          mongoose.Schema.Types.ObjectId,
-
-        ref: "User",
-
-        required: true,
-
-        index: true,
-
-      },
-
-
-      // ====================================
-      // STUDENT INFO
-      // ====================================
-      studentName: {
-
-        type: String,
-
-        trim: true,
-
-        maxlength: 100,
-
-      },
-
-      studentEmail: {
-
-        type: String,
-
-        trim: true,
-
-        lowercase: true,
-
-      },
-
-
-      // ====================================
-      // RESUME
-      // ====================================
-      resumeUrl: {
-
-        type: String,
-
-        default: "",
-
-      },
-
-
-      // ====================================
-      // APPLICATION STATUS
-      // ====================================
-      status: {
-
-        type: String,
-
-        enum: [
-
-          "Applied",
-
-          "Shortlisted",
-
-          "Interview",
-
-          "Rejected",
-
-          "Selected",
-
-        ],
-
-        default: "Applied",
-
-        index: true,
-
-      },
-
-
-      // ====================================
-      // COVER LETTER
-      // ====================================
-      coverLetter: {
-
-        type: String,
-
-        default: "",
-
-        maxlength: 2000,
-
-      },
-
-
-      // ====================================
-      // ATS SCORE
-      // ====================================
-      atsScore: {
-
-        type: Number,
-
-        default: 0,
-
-        min: 0,
-
-        max: 100,
-
-      },
-
-
-      // ====================================
-      // APPLIED DATE
-      // ====================================
-      appliedAt: {
-
-        type: Date,
-
-        default: Date.now,
-
-      },
-
+const applicationSchema = new mongoose.Schema(
+  {
+    student: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
     },
 
-    {
+    studentName: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+    },
 
-      _id: true,
+    studentEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
+    },
 
-    }
+    resumeUrl: {
+      type: String,
+      default: "",
+    },
 
-  );
+    status: {
+      type: String,
+      enum: ["Applied", "Shortlisted", "Interview", "Rejected", "Selected"],
+      default: "Applied",
+      index: true,
+    },
 
+    coverLetter: {
+      type: String,
+      default: "",
+      maxlength: 2000,
+    },
+
+    atsScore: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 100,
+    },
+
+    appliedAt: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  {
+    _id: true,
+  }
+);
 
 // ==========================================
 // JOB SCHEMA
 // ==========================================
-const jobSchema =
-  mongoose.Schema(
-
-    {
-
-      // ====================================
-      // JOB TITLE
-      // ====================================
-      title: {
-
-        type: String,
-
-        required: true,
-
-        trim: true,
-
-        maxlength: 200,
-
-        index: true,
-
-      },
-
-
-      // ====================================
-      // COMPANY
-      // ====================================
-      company: {
-
-        type: String,
-
-        required: true,
-
-        trim: true,
-
-        maxlength: 200,
-
-        index: true,
-
-      },
-
-
-      // ====================================
-      // COMPANY LOGO
-      // ====================================
-      companyLogo: {
-
-        type: String,
-
-        default: "",
-
-      },
-
-
-      // ====================================
-      // LOCATION
-      // ====================================
-      location: {
-
-        type: String,
-
-        required: true,
-
-        trim: true,
-
-        maxlength: 200,
-
-      },
-
-
-      // ====================================
-      // JOB TYPE
-      // ====================================
-      type: {
-
-        type: String,
-
-        enum: [
-
-          "Internship",
-
-          "Full-time",
-
-          "Part-time",
-
-          "Remote",
-
-          "Hybrid",
-
-        ],
-
-        default: "Internship",
-
-        index: true,
-
-      },
-
-
-      // ====================================
-      // EXPERIENCE LEVEL
-      // ====================================
-      experienceLevel: {
-
-        type: String,
-
-        enum: [
-
-          "Fresher",
-
-          "Junior",
-
-          "Mid-Level",
-
-          "Senior",
-
-        ],
-
-        default: "Fresher",
-
-      },
-
-
-      // ====================================
-      // DESCRIPTION
-      // ====================================
-      description: {
-
-        type: String,
-
-        required: true,
-
-        trim: true,
-
-        maxlength: 5000,
-
-      },
-
-
-      // ====================================
-      // RESPONSIBILITIES
-      // ====================================
-      responsibilities: [
-
-        {
-
-          type: String,
-
-          trim: true,
-
-        },
-
-      ],
-
-
-      // ====================================
-      // REQUIRED SKILLS
-      // ====================================
-      skillsRequired: [
-
-        {
-
-          type: String,
-
-          trim: true,
-
-          lowercase: true,
-
-        },
-
-      ],
-
-
-      // ====================================
-      // PREFERRED SKILLS
-      // ====================================
-      preferredSkills: [
-
-        {
-
-          type: String,
-
-          trim: true,
-
-          lowercase: true,
-
-        },
-
-      ],
-
-
-      // ====================================
-      // ELIGIBILITY
-      // ====================================
-      eligibility: {
-
-        type: String,
-
-        default: "",
-
-        trim: true,
-
-      },
-
-
-      // ====================================
-      // EXPERIENCE REQUIRED
-      // ====================================
-      experienceRequired: {
-
-        type: String,
-
-        default: "",
-
-        trim: true,
-
-      },
-
-
-      // ====================================
-      // SALARY
-      // ====================================
-      salary: {
-
-        type: String,
-
-        default: "",
-
-        trim: true,
-
-      },
-
-
-      // ====================================
-      // APPLY LINK
-      // ====================================
-      applyLink: {
-
-        type: String,
-
-        default: "",
-
-        trim: true,
-
-      },
-
-
-      // ====================================
-      // DEADLINE
-      // ====================================
-      deadline: {
-
-        type: Date,
-
-        index: true,
-
-      },
-
-
-      // ====================================
-      // POSTED BY
-      // ====================================
-      postedBy: {
-
-        type:
-          mongoose.Schema.Types.ObjectId,
-
-        ref: "User",
-
-        required: true,
-
-        index: true,
-
-      },
-
-      postedByName: {
-
-        type: String,
-
-        default: "",
-
-        trim: true,
-
-      },
-
-
-      // ====================================
-      // APPLICATIONS
-      // ====================================
-      applications: [
-
-        applicationSchema,
-
-      ],
-
-
-      // ====================================
-      // SAVED USERS
-      // ====================================
-      savedBy: [
-
-        {
-
-          type:
-            mongoose.Schema.Types.ObjectId,
-
-          ref: "User",
-
-        },
-
-      ],
-
-
-      // ====================================
-      // ACTIVE STATUS
-      // ====================================
-      isActive: {
-
-        type: Boolean,
-
-        default: true,
-
-        index: true,
-
-      },
-
-
-      // ====================================
-      // FEATURED JOB
-      // ====================================
-      isFeatured: {
-
-        type: Boolean,
-
-        default: false,
-
-        index: true,
-
-      },
-
-
-      // ====================================
-      // VERIFIED JOB
-      // ====================================
-      isVerified: {
-
-        type: Boolean,
-
-        default: false,
-
-      },
-
-
-      // ====================================
-      // AI RECOMMENDED
-      // ====================================
-      aiRecommended: {
-
-        type: Boolean,
-
-        default: false,
-
-      },
-
-
-      // ====================================
-      // ANALYTICS
-      // ====================================
-      views: {
-
-        type: Number,
-
-        default: 0,
-
-        min: 0,
-
-      },
-
-      clicks: {
-
-        type: Number,
-
-        default: 0,
-
-      },
-
-      totalApplications: {
-
-        type: Number,
-
-        default: 0,
-
-        min: 0,
-
-      },
-
-      totalSaved: {
-
-        type: Number,
-
-        default: 0,
-
-      },
-
+const jobSchema = new mongoose.Schema(
+  {
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 200,
+      index: true,
     },
 
-    {
+    company: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 200,
+      index: true,
+    },
 
-      timestamps: true,
+    companyLogo: {
+      type: String,
+      default: "",
+    },
 
-    }
+    location: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 200,
+    },
 
-  );
+    type: {
+      type: String,
+      enum: ["Internship", "Full-time", "Part-time", "Remote", "Hybrid"],
+      default: "Internship",
+      index: true,
+    },
 
+    experienceLevel: {
+      type: String,
+      enum: ["Fresher", "Junior", "Mid-Level", "Senior"],
+      default: "Fresher",
+    },
+
+    description: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 5000,
+    },
+
+    responsibilities: [
+      {
+        type: String,
+        trim: true,
+      },
+    ],
+
+    skillsRequired: [
+      {
+        type: String,
+        trim: true,
+        lowercase: true,
+      },
+    ],
+
+    preferredSkills: [
+      {
+        type: String,
+        trim: true,
+        lowercase: true,
+      },
+    ],
+
+    eligibility: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    experienceRequired: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    salary: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    applyLink: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    deadline: {
+      type: Date,
+      index: true,
+      default: null,
+    },
+
+    postedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+
+    postedByName: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    applications: [applicationSchema],
+
+    savedBy: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
+
+    isActive: {
+      type: Boolean,
+      default: true,
+      index: true,
+    },
+
+    isFeatured: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+
+    isVerified: {
+      type: Boolean,
+      default: false,
+    },
+
+    aiRecommended: {
+      type: Boolean,
+      default: false,
+    },
+
+    views: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    clicks: {
+      type: Number,
+      default: 0,
+    },
+
+    totalApplications: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    totalSaved: {
+      type: Number,
+      default: 0,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
 
 // ==========================================
-// TEXT SEARCH INDEX
+// INDEXES
 // ==========================================
 jobSchema.index({
-
   title: "text",
-
   company: "text",
-
   description: "text",
-
   skillsRequired: "text",
-
   preferredSkills: "text",
-
 });
 
-
-// ==========================================
-// COMPOUND INDEXES
-// ==========================================
-jobSchema.index({
-
-  company: 1,
-
-  type: 1,
-
-});
-
-jobSchema.index({
-
-  isActive: 1,
-
-  createdAt: -1,
-
-});
-
-jobSchema.index({
-
-  isFeatured: 1,
-
-  createdAt: -1,
-
-});
-
-jobSchema.index({
-
-  postedBy: 1,
-
-  createdAt: -1,
-
-});
-
-jobSchema.index({
-
-  skillsRequired: 1,
-
-  type: 1,
-
-});
-
+jobSchema.index({ company: 1, type: 1 });
+jobSchema.index({ isActive: 1, createdAt: -1 });
+jobSchema.index({ isFeatured: 1, createdAt: -1 });
+jobSchema.index({ postedBy: 1, createdAt: -1 });
+jobSchema.index({ skillsRequired: 1, type: 1 });
 
 // ==========================================
 // AUTO UPDATE COUNTS
+// Do not use next() here.
 // ==========================================
-jobSchema.pre(
-
-  "save",
-
-  function (next) {
-
-    this.totalApplications =
-      this.applications.length;
-
-    this.totalSaved =
-      this.savedBy.length;
-
-    next();
-
-  }
-
-);
-
+jobSchema.pre("save", function () {
+  this.totalApplications = this.applications?.length || 0;
+  this.totalSaved = this.savedBy?.length || 0;
+});
 
 // ==========================================
-// CHECK DUPLICATE APPLICATION
+// METHODS
 // ==========================================
-jobSchema.methods.hasApplied =
-  function (studentId) {
-
-    return this.applications.some(
-
-      (app) =>
-
-        app.student.toString() ===
-
-        studentId.toString()
-
-    );
-
-  };
-
-
-// ==========================================
-// CHECK SAVED JOB
-// ==========================================
-jobSchema.methods.isSavedBy =
-  function (userId) {
-
-    return this.savedBy.some(
-
-      (id) =>
-
-        id.toString() ===
-
-        userId.toString()
-
-    );
-
-  };
-
-
-// ==========================================
-// MODEL
-// ==========================================
-const Job =
-  mongoose.model(
-
-    "Job",
-
-    jobSchema
-
+jobSchema.methods.hasApplied = function (studentId) {
+  return this.applications.some(
+    (app) => app.student.toString() === studentId.toString()
   );
+};
 
+jobSchema.methods.isSavedBy = function (userId) {
+  return this.savedBy.some((id) => id.toString() === userId.toString());
+};
 
-// ==========================================
-// EXPORT
-// ==========================================
-module.exports =
-  Job;
+const Job = mongoose.model("Job", jobSchema);
+
+module.exports = Job;
