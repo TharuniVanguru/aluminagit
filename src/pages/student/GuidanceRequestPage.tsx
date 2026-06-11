@@ -1,383 +1,373 @@
-import { useState } from "react";
-import api from "@/utils/api";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { motion } from "framer-motion";
+import api from "@/utils/api";
 import { Header } from "@/components/layout/Header";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
 import {
-  AlertCircle,
+  ArrowLeft,
   Send,
   Loader2,
-  Sparkles,
-  BookOpen,
-  Brain,
+  UserCheck,
+  Mail,
+  Building2,
   Briefcase,
-  Code,
-  Rocket,
-  CheckCircle2,
   GraduationCap,
-  Target,
-  Clock3,
-  Star,
-  Users,
+  FileText,
+  AlertCircle,
 } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
 
+interface AlumniUser {
+  _id: string;
+  name?: string;
+  email?: string;
+  role?: string;
+  domain?: string;
+  company?: string;
+  jobRole?: string;
+  branch?: string;
+  skills?: string[];
+  bio?: string;
+  profileImage?: string;
+  mentorshipAvailable?: boolean;
+}
 
-// ==========================================
-// COMPONENT
-// ==========================================
+const categories = [
+  "General",
+  "Career Guidance",
+  "Project Help",
+  "Interview Prep",
+  "Resume Review",
+  "Higher Studies",
+  "Startup Mentorship",
+  "Technical Doubt",
+];
+
+const urgencies = ["Low", "Medium", "High"];
+
 const GuidanceRequestPage = () => {
-  const navigate = useNavigate();
   const { alumniId } = useParams();
+  const navigate = useNavigate();
   const { toast } = useToast();
 
-  // ========================================
-  // STATES
-  // ========================================
+  const [alumni, setAlumni] = useState<AlumniUser | null>(null);
+  const [loadingAlumni, setLoadingAlumni] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
   const [domain, setDomain] = useState("");
   const [topic, setTopic] = useState("");
   const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("Career Guidance");
   const [urgency, setUrgency] = useState("Medium");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
 
+  const fetchAlumni = async () => {
+    if (!alumniId) return;
 
-  // ========================================
-  // SEND REQUEST
-  // api.ts already adds:
-  // base URL = http://localhost:5000/api
-  // Authorization Bearer token
-  //
-  // Backend route:
-  // POST /api/guidance/request
-  // So frontend should call:
-  // api.post("/guidance/request", ...)
-  // ========================================
-  const sendRequest = async () => {
     try {
-      setError("");
+      setLoadingAlumni(true);
 
-      if (!alumniId) {
-        setError(
-          "Alumni ID is missing. Please go back to Alumni Directory and select a mentor again."
-        );
-        return;
-      }
+      const res = await api.get(`/users/${alumniId}`);
+      const user = res.data?.user || res.data?.profile || res.data;
 
-      if (!domain.trim() || !topic.trim() || !description.trim()) {
-        setError("Please fill all fields before submitting.");
-        return;
-      }
+      setAlumni(user);
+      setDomain(user?.domain || "");
+    } catch (error: any) {
+      console.error("FETCH ALUMNI ERROR:", error);
 
-      setLoading(true);
+      toast({
+        title: "Failed to load alumni",
+        description: error.response?.data?.message || "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingAlumni(false);
+    }
+  };
 
-      await api.post("/guidance/request", {
+  useEffect(() => {
+    fetchAlumni();
+  }, [alumniId]);
+
+  const submitRequest = async () => {
+    if (!alumniId) {
+      toast({
+        title: "Alumni not selected",
+        description: "Please select an alumni first.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!domain.trim() || !topic.trim() || !description.trim()) {
+      toast({
+        title: "Missing details",
+        description: "Please fill domain, topic, and description.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+
+      await api.post("/guidance", {
         alumniId,
+        alumniName: alumni?.name || "",
         domain: domain.trim(),
         topic: topic.trim(),
         description: description.trim(),
+        category,
         urgency,
       });
 
       toast({
-        title: "Guidance Request Sent 🚀",
-        description: "Your mentorship request has been submitted successfully.",
+        title: "Guidance request sent",
+        description: "You can track it under Guidance Requests.",
       });
 
-      navigate("/student/dashboard");
-    } catch (err: any) {
-      console.error("SEND GUIDANCE REQUEST ERROR:", err);
-      setError(
-        err.response?.data?.message ||
-          "Failed to send request. Please try again."
-      );
+      navigate("/student/guidance-requests");
+    } catch (error: any) {
+      console.error("CREATE GUIDANCE ERROR:", error);
+
+      toast({
+        title: "Failed to send request",
+        description:
+          error.response?.data?.message ||
+          "Please check backend and try again.",
+        variant: "destructive",
+      });
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
-
-  // ========================================
-  // QUICK TOPICS
-  // ========================================
-  const quickTopics = [
-    { icon: <Briefcase className="h-4 w-4" />, title: "Career Guidance" },
-    { icon: <Code className="h-4 w-4" />, title: "Project Help" },
-    { icon: <Brain className="h-4 w-4" />, title: "Interview Prep" },
-    { icon: <BookOpen className="h-4 w-4" />, title: "Resume Review" },
-    { icon: <Rocket className="h-4 w-4" />, title: "Startup Mentorship" },
-    { icon: <GraduationCap className="h-4 w-4" />, title: "Higher Studies" },
-  ];
-
-  const stats = [
-    {
-      icon: <Users className="h-7 w-7 text-primary" />,
-      title: "Expert Alumni",
-      value: "1:1 Mentorship",
-    },
-    {
-      icon: <Target className="h-7 w-7 text-green-600" />,
-      title: "Career Growth",
-      value: "Industry Guidance",
-    },
-    {
-      icon: <Star className="h-7 w-7 text-yellow-500" />,
-      title: "Trusted Support",
-      value: "Verified Mentors",
-    },
-  ];
-
-
-  // ========================================
-  // UI
-  // ========================================
   return (
     <div className="min-h-screen bg-background">
       <Header />
 
-      <div className="max-w-5xl mx-auto px-4 py-8">
-        {/* HERO */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="mb-8"
+      <main className="max-w-5xl mx-auto px-4 py-8">
+        <Button
+          variant="ghost"
+          onClick={() => navigate(-1)}
+          className="mb-6 rounded-2xl"
         >
-          <div className="rounded-3xl overflow-hidden bg-gradient-to-r from-primary via-purple-600 to-pink-500 text-white shadow-2xl relative">
-            <div className="absolute inset-0 bg-black/10" />
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Back
+        </Button>
 
-            <div className="relative p-8 md:p-10">
-              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-                <div>
-                  <div className="flex items-center gap-4 mb-5">
-                    <div className="h-16 w-16 rounded-3xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
-                      <Sparkles className="h-8 w-8" />
-                    </div>
+        <div className="mb-8 rounded-3xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-700 text-white p-8 shadow-2xl">
+          <div className="flex items-center gap-4">
+            <div className="h-20 w-20 rounded-3xl bg-white/20 flex items-center justify-center">
+              <UserCheck className="h-10 w-10" />
+            </div>
 
-                    <div>
-                      <h1 className="text-4xl md:text-5xl font-bold">
-                        Guidance Request
-                      </h1>
-                      <p className="text-white/90 mt-2 text-lg">
-                        Connect with experienced alumni mentors
-                      </p>
-                    </div>
-                  </div>
-
-                  <p className="text-white/90 leading-8 max-w-3xl text-base">
-                    Ask doubts about career paths, interview preparation,
-                    projects, resume reviews, internships, startups, higher
-                    studies, roadmap guidance, and more.
-                  </p>
-                </div>
-
-                <div className="hidden lg:flex">
-                  <div className="h-40 w-40 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center">
-                    <Brain className="h-20 w-20 text-white" />
-                  </div>
-                </div>
-              </div>
+            <div>
+              <h1 className="text-4xl font-bold">Request Guidance</h1>
+              <p className="text-white/90 mt-2 text-lg">
+                Send a clear guidance request to an alumni mentor.
+              </p>
             </div>
           </div>
-        </motion.div>
-
-
-        {/* STATS */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          {stats.map((item, index) => (
-            <motion.div
-              key={item.title}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1 }}
-            >
-              <Card className="rounded-3xl shadow-xl border-0">
-                <CardContent className="p-6 flex items-center gap-4">
-                  <div className="h-16 w-16 rounded-2xl bg-muted flex items-center justify-center">
-                    {item.icon}
-                  </div>
-
-                  <div>
-                    <p className="text-muted-foreground text-sm">
-                      {item.title}
-                    </p>
-                    <h2 className="text-xl font-bold">{item.value}</h2>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
         </div>
 
-
-        {/* MAIN CARD */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-        >
-          <Card className="shadow-2xl rounded-3xl border-0 overflow-hidden">
-            <CardContent className="p-8 space-y-8">
-              {/* ERROR */}
-              {error && (
-                <div className="flex items-center gap-3 bg-red-100 text-red-700 px-5 py-4 rounded-2xl border border-red-200">
-                  <AlertCircle className="h-5 w-5 flex-shrink-0" />
-                  <p className="text-sm font-medium">{error}</p>
-                </div>
-              )}
-
-
-              {/* QUICK TOPICS */}
-              <div>
-                <div className="flex items-center gap-3 mb-5">
-                  <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center">
-                    <Rocket className="h-6 w-6 text-primary" />
-                  </div>
-
-                  <div>
-                    <h2 className="text-xl font-bold">
-                      Popular Guidance Categories
-                    </h2>
-                    <p className="text-muted-foreground text-sm">
-                      Choose a mentorship category quickly
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-3">
-                  {quickTopics.map((item) => (
-                    <Badge
-                      key={item.title}
-                      variant="outline"
-                      className="px-5 py-3 rounded-2xl cursor-pointer hover:bg-primary hover:text-white transition-all duration-300 text-sm"
-                      onClick={() => setTopic(item.title)}
-                    >
-                      {item.icon}
-                      <span className="ml-2">{item.title}</span>
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-
-
-              {/* DOMAIN */}
-              <div className="space-y-3">
-                <label className="text-sm font-semibold flex items-center gap-2">
-                  <Code className="h-4 w-4 text-primary" />
-                  Domain
-                </label>
-
-                <Input
-                  placeholder="Ex: Web Development, AI, Data Science, Cyber Security..."
-                  value={domain}
-                  onChange={(e) => setDomain(e.target.value)}
-                  className="h-14 rounded-2xl"
-                />
-              </div>
-
-
-              {/* TOPIC */}
-              <div className="space-y-3">
-                <label className="text-sm font-semibold flex items-center gap-2">
-                  <BookOpen className="h-4 w-4 text-primary" />
-                  Guidance Topic
-                </label>
-
-                <Input
-                  placeholder="Ex: Resume Review, Career Roadmap, Interview Prep..."
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                  className="h-14 rounded-2xl"
-                />
-              </div>
-
-
-              {/* DESCRIPTION */}
-              <div className="space-y-3">
-                <label className="text-sm font-semibold flex items-center gap-2">
-                  <Brain className="h-4 w-4 text-primary" />
-                  Detailed Description
-                </label>
-
-                <Textarea
-                  placeholder="Explain your doubts, goals, or problems clearly so the mentor can help effectively..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="min-h-[220px] rounded-2xl resize-none"
-                />
-              </div>
-
-
-              {/* URGENCY */}
-              <div className="space-y-3">
-                <label className="text-sm font-semibold flex items-center gap-2">
-                  <Clock3 className="h-4 w-4 text-primary" />
-                  Urgency Level
-                </label>
-
-                <select
-                  value={urgency}
-                  onChange={(e) => setUrgency(e.target.value)}
-                  className="w-full border border-input rounded-2xl bg-background px-4 h-14"
-                >
-                  <option>Low</option>
-                  <option>Medium</option>
-                  <option>High</option>
-                </select>
-              </div>
-
-
-              {/* INFO BOX */}
-              <div className="rounded-3xl bg-muted/40 p-6 border">
-                <div className="flex items-start gap-4">
-                  <div className="h-12 w-12 rounded-2xl bg-green-100 flex items-center justify-center">
-                    <CheckCircle2 className="h-6 w-6 text-green-600" />
-                  </div>
-
-                  <div>
-                    <h3 className="font-bold text-lg mb-3">
-                      Tips for Better Guidance
-                    </h3>
-
-                    <ul className="text-sm text-muted-foreground space-y-2 leading-7">
-                      <li>• Clearly explain your current skill level</li>
-                      <li>• Mention your career goals</li>
-                      <li>• Ask specific questions</li>
-                      <li>• Share deadlines if any</li>
-                      <li>• Include project details if relevant</li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-
-
-              {/* BUTTON */}
-              <Button
-                onClick={sendRequest}
-                disabled={loading}
-                className="w-full h-16 rounded-2xl text-lg font-semibold shadow-lg"
-              >
-                {loading ? (
-                  <div className="flex items-center gap-3">
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                    Sending Request...
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-3">
-                    <Send className="h-5 w-5" />
-                    Send Guidance Request
-                  </div>
-                )}
-              </Button>
+        {loadingAlumni ? (
+          <div className="text-center py-20">
+            <Loader2 className="h-12 w-12 animate-spin mx-auto text-primary mb-4" />
+            <p className="text-muted-foreground">Loading alumni details...</p>
+          </div>
+        ) : !alumni ? (
+          <Card className="rounded-3xl border-0 shadow-xl">
+            <CardContent className="py-16 text-center">
+              <AlertCircle className="h-14 w-14 mx-auto text-destructive mb-4" />
+              <h2 className="text-2xl font-bold mb-2">Alumni not found</h2>
+              <p className="text-muted-foreground">
+                Please go back and select another alumni.
+              </p>
             </CardContent>
           </Card>
-        </motion.div>
-      </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <Card className="rounded-3xl border-0 shadow-xl lg:col-span-1">
+              <CardHeader>
+                <CardTitle>Selected Alumni</CardTitle>
+                <CardDescription>
+                  Your request will be sent to this alumni.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent>
+                <div className="flex items-center gap-4 mb-5">
+                  <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center overflow-hidden">
+                    {alumni.profileImage ? (
+                      <img
+                        src={alumni.profileImage}
+                        alt={alumni.name || "Alumni"}
+                        className="h-16 w-16 object-cover"
+                      />
+                    ) : (
+                      <span className="text-2xl font-bold text-primary">
+                        {(alumni.name || "A").charAt(0).toUpperCase()}
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <h3 className="text-xl font-bold">
+                      {alumni.name || "Alumni"}
+                    </h3>
+                    <Badge className="rounded-xl mt-1">Alumni</Badge>
+                  </div>
+                </div>
+
+                <div className="space-y-3 text-sm text-muted-foreground">
+                  {alumni.email && (
+                    <p className="flex items-center gap-2">
+                      <Mail className="h-4 w-4 text-primary" />
+                      {alumni.email}
+                    </p>
+                  )}
+
+                  {alumni.domain && (
+                    <p className="flex items-center gap-2">
+                      <Briefcase className="h-4 w-4 text-primary" />
+                      {alumni.domain}
+                    </p>
+                  )}
+
+                  {alumni.company && (
+                    <p className="flex items-center gap-2">
+                      <Building2 className="h-4 w-4 text-primary" />
+                      {alumni.company}
+                    </p>
+                  )}
+
+                  {alumni.jobRole && (
+                    <p className="flex items-center gap-2">
+                      <GraduationCap className="h-4 w-4 text-primary" />
+                      {alumni.jobRole}
+                    </p>
+                  )}
+                </div>
+
+                {alumni.skills && alumni.skills.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mt-5">
+                    {alumni.skills.slice(0, 8).map((skill) => (
+                      <Badge key={skill} variant="secondary" className="rounded-xl">
+                        {skill}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-3xl border-0 shadow-xl lg:col-span-2">
+              <CardHeader>
+                <CardTitle className="text-2xl">Guidance Request Details</CardTitle>
+                <CardDescription>
+                  Explain what help you need so the alumni can respond properly.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="space-y-2">
+                    <Label>Category</Label>
+                    <select
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                      className="w-full h-12 rounded-2xl border border-input bg-background px-4"
+                    >
+                      {categories.map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Urgency</Label>
+                    <select
+                      value={urgency}
+                      onChange={(e) => setUrgency(e.target.value)}
+                      className="w-full h-12 rounded-2xl border border-input bg-background px-4"
+                    >
+                      {urgencies.map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Domain *</Label>
+                  <Input
+                    value={domain}
+                    onChange={(e) => setDomain(e.target.value)}
+                    placeholder="Example: Data Science, Web Development, Cloud"
+                    className="h-12 rounded-2xl"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Topic *</Label>
+                  <Input
+                    value={topic}
+                    onChange={(e) => setTopic(e.target.value)}
+                    placeholder="Example: Resume review for data analyst role"
+                    className="h-12 rounded-2xl"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Description *</Label>
+                  <div className="relative">
+                    <FileText className="absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
+                    <Textarea
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Write what guidance you need, your current situation, and what you expect from the alumni."
+                      className="pl-11 min-h-[180px] rounded-2xl resize-none"
+                    />
+                  </div>
+                </div>
+
+                <Button
+                  onClick={submitRequest}
+                  disabled={submitting}
+                  className="h-12 rounded-2xl px-8 text-base font-semibold"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Sending...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-4 w-4 mr-2" />
+                      Send Guidance Request
+                    </>
+                  )}
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </main>
     </div>
   );
 };

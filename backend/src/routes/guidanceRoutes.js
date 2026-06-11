@@ -1,162 +1,78 @@
-const express =
-  require("express");
+const express = require("express");
 
 const {
-
   createRequest,
-
   getMyRequests,
-
   getStudentRequests,
-
+  getMentorshipConnections,
   getSingleRequest,
-
   updateStatus,
-
   submitGuidanceFeedback,
-
   deleteGuidanceRequest,
-
   getGuidanceStats,
+} = require("../controllers/guidanceController");
 
-} = require(
-  "../controllers/guidanceController"
-);
+const { protect } = require("../middleware/authMiddleware");
 
-const {
-
-  protect,
-
-} = require(
-  "../middleware/authMiddleware"
-);
-
-const router =
-  express.Router();
-
+const router = express.Router();
 
 // ==========================================
 // CREATE REQUEST
-// POST /guidance/request
+// Supports both endpoints:
+// POST /api/guidance
+// POST /api/guidance/request
 // ==========================================
-router.post(
-
-  "/request",
-
-  protect,
-
-  createRequest
-
-);
-
+router.post("/", protect, createRequest);
+router.post("/request", protect, createRequest);
 
 // ==========================================
-// GET ALUMNI REQUESTS
-// GET /guidance/alumni
+// STUDENT REQUESTS
+// GET /api/guidance/student
 // ==========================================
-router.get(
-
-  "/alumni",
-
-  protect,
-
-  getMyRequests
-
-);
-
+router.get("/student", protect, getStudentRequests);
 
 // ==========================================
-// GET STUDENT REQUESTS
-// GET /guidance/student
+// ALUMNI REQUESTS
+// GET /api/guidance/alumni
 // ==========================================
-router.get(
-
-  "/student",
-
-  protect,
-
-  getStudentRequests
-
-);
-
+router.get("/alumni", protect, getMyRequests);
 
 // ==========================================
-// GET GUIDANCE STATS
-// GET /guidance/stats
+// MENTORSHIP CONNECTIONS
+// Student: accepted alumni mentors
+// Alumni: accepted student mentees
+// GET /api/guidance/mentorship
 // ==========================================
-router.get(
-
-  "/stats",
-
-  protect,
-
-  getGuidanceStats
-
-);
-
+router.get("/mentorship", protect, getMentorshipConnections);
 
 // ==========================================
-// GET SINGLE REQUEST
-// GET /guidance/:id
+// GUIDANCE STATS
+// GET /api/guidance/stats
 // ==========================================
-router.get(
+router.get("/stats", protect, getGuidanceStats);
 
-  "/:id",
-
-  protect,
-
-  getSingleRequest
-
-);
-
+// ==========================================
+// SINGLE REQUEST
+// Keep after fixed routes
+// ==========================================
+router.get("/:id", protect, getSingleRequest);
 
 // ==========================================
 // UPDATE STATUS
-// PUT /guidance/:id/status
+// PUT /api/guidance/:id/status
 // ==========================================
-router.put(
-
-  "/:id/status",
-
-  protect,
-
-  updateStatus
-
-);
-
+router.put("/:id/status", protect, updateStatus);
 
 // ==========================================
-// SUBMIT FEEDBACK
-// PUT /guidance/:id/feedback
+// FEEDBACK
+// PUT /api/guidance/:id/feedback
 // ==========================================
-router.put(
-
-  "/:id/feedback",
-
-  protect,
-
-  submitGuidanceFeedback
-
-);
-
+router.put("/:id/feedback", protect, submitGuidanceFeedback);
 
 // ==========================================
 // DELETE REQUEST
-// DELETE /guidance/:id
+// DELETE /api/guidance/:id
 // ==========================================
-router.delete(
+router.delete("/:id", protect, deleteGuidanceRequest);
 
-  "/:id",
-
-  protect,
-
-  deleteGuidanceRequest
-
-);
-
-
-// ==========================================
-// EXPORT
-// ==========================================
-module.exports =
-  router;
+module.exports = router;

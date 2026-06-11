@@ -81,14 +81,12 @@ const StudentDashboard = () => {
       setLoading(true);
       setError("");
 
-      // All routes now go to /api/jobs, /api/events, /api/mentorship
       const [jobsRes, eventsRes, mentorshipRes] = await Promise.allSettled([
         api.get("/jobs"),
         api.get("/events"),
         api.get("/mentorship"),
       ]);
 
-      // Safe data extraction — won't crash if one request fails
       const jobs =
         jobsRes.status === "fulfilled"
           ? jobsRes.value.data?.jobs ||
@@ -120,6 +118,7 @@ const StudentDashboard = () => {
       // COUNT APPLICATIONS FOR THIS STUDENT
       // ======================================
       let applicationsCount = 0;
+
       if (Array.isArray(jobs)) {
         jobs.forEach((job: any) => {
           if (Array.isArray(job.applications)) {
@@ -128,6 +127,7 @@ const StudentDashboard = () => {
                 typeof app.student === "string"
                   ? app.student
                   : app.student?._id;
+
               return studentId === user?._id;
             }).length;
           }
@@ -138,12 +138,14 @@ const StudentDashboard = () => {
       // COUNT EVENTS ATTENDED
       // ======================================
       let attendedEvents = 0;
+
       if (Array.isArray(events)) {
         events.forEach((event: any) => {
           if (Array.isArray(event.attendees)) {
             attendedEvents += event.attendees.filter((attendee: any) => {
               const attendeeId =
                 typeof attendee === "string" ? attendee : attendee?._id;
+
               return attendeeId === user?._id;
             }).length;
           }
@@ -154,12 +156,14 @@ const StudentDashboard = () => {
       // COUNT MENTORSHIPS
       // ======================================
       let mentorshipCount = 0;
+
       if (Array.isArray(mentorships)) {
         mentorshipCount = mentorships.filter((mentor: any) => {
           const studentId =
             typeof mentor.student === "string"
               ? mentor.student
               : mentor.student?._id;
+
           return (
             studentId === user?._id &&
             (mentor.status === "Accepted" || mentor.status === "Completed")
@@ -171,6 +175,7 @@ const StudentDashboard = () => {
       // PROFILE COMPLETION
       // ======================================
       let completion = 0;
+
       if (user?.name) completion += 10;
       if (user?.email) completion += 10;
       if (user?.profileImage) completion += 15;
@@ -198,13 +203,21 @@ const StudentDashboard = () => {
       // RECENT ACTIVITIES
       // ======================================
       const activities: string[] = [];
-      if (applicationsCount > 0)
+
+      if (applicationsCount > 0) {
         activities.push(`Applied to ${applicationsCount} opportunities`);
-      if (attendedEvents > 0)
+      }
+
+      if (attendedEvents > 0) {
         activities.push(`Joined ${attendedEvents} events`);
-      if (mentorshipCount > 0)
+      }
+
+      if (mentorshipCount > 0) {
         activities.push(`Completed ${mentorshipCount} mentorship sessions`);
+      }
+
       activities.push("Updated profile recently");
+
       setRecentActivities(activities);
     } catch (err) {
       console.error("Dashboard Error:", err);
@@ -228,7 +241,7 @@ const StudentDashboard = () => {
     () => [
       {
         title: "Alumni Directory",
-        description: "Connect with alumni",
+        description: "Browse alumni mentors",
         icon: Users,
         color: "bg-primary/10 text-primary",
         link: "/student/alumni-directory",
@@ -249,14 +262,14 @@ const StudentDashboard = () => {
       },
       {
         title: "Mentorship",
-        description: "Career guidance",
+        description: "Accepted mentor connections",
         icon: MessageSquare,
         color: "bg-purple-100 text-purple-600",
         link: "/student/mentorship",
       },
       {
         title: "Search Users",
-        description: "Find people",
+        description: "Find students & alumni",
         icon: Search,
         color: "bg-orange-100 text-orange-600",
         link: "/student/search",
@@ -269,11 +282,11 @@ const StudentDashboard = () => {
         link: "/notifications",
       },
       {
-        title: "Guidance",
-        description: "Raise requests",
+        title: "Guidance Requests",
+        description: "Track request status",
         icon: ClipboardList,
         color: "bg-yellow-100 text-yellow-600",
-        link: "/student/search",
+        link: "/student/my-guidance",
       },
       {
         title: "Raise Doubt",
@@ -307,6 +320,7 @@ const StudentDashboard = () => {
     return (
       <div className="min-h-screen bg-background">
         <Header />
+
         <div className="flex items-center justify-center h-[80vh]">
           <div className="text-center">
             <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
@@ -325,34 +339,41 @@ const StudentDashboard = () => {
       <Header />
 
       <main className="max-w-7xl mx-auto px-4 py-6">
-
         {/* ERROR BANNER */}
         {error && (
           <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 flex items-center justify-between">
             <span>{error}</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={fetchDashboardData}
-            >
-              <RefreshCw className="h-4 w-4 mr-1" /> Retry
+
+            <Button variant="ghost" size="sm" onClick={fetchDashboardData}>
+              <RefreshCw className="h-4 w-4 mr-1" />
+              Retry
             </Button>
           </div>
         )}
 
         {/* HERO */}
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          initial={{
+            opacity: 0,
+            y: 30,
+          }}
+          animate={{
+            opacity: 1,
+            y: 0,
+          }}
+          transition={{
+            duration: 0.5,
+          }}
           className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-primary via-purple-600 to-indigo-600 text-white shadow-2xl mb-10"
         >
           <div className="absolute inset-0 bg-black/10" />
+
           <div className="relative p-8 md:p-10">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
               <div>
                 <div className="flex items-center gap-3 mb-4">
                   <Sparkles className="h-8 w-8 text-yellow-300" />
+
                   <Badge className="bg-white/20 border-0 text-white">
                     Student Dashboard
                   </Badge>
@@ -374,7 +395,8 @@ const StudentDashboard = () => {
                     asChild
                   >
                     <Link to="/student/mentorship">
-                      Find Mentors <ArrowRight className="h-4 w-4 ml-2" />
+                      Find Mentors
+                      <ArrowRight className="h-4 w-4 ml-2" />
                     </Link>
                   </Button>
 
@@ -428,6 +450,7 @@ const StudentDashboard = () => {
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-5 mb-10">
           {quickLinks.map((item) => {
             const Icon = item.icon;
+
             return (
               <Link to={item.link} key={item.title}>
                 <Card className="rounded-3xl shadow-md border-0 hover:shadow-xl transition h-full">
@@ -437,7 +460,9 @@ const StudentDashboard = () => {
                     >
                       <Icon className="h-6 w-6" />
                     </div>
+
                     <h3 className="font-bold text-lg">{item.title}</h3>
+
                     <p className="text-sm text-muted-foreground mt-1">
                       {item.description}
                     </p>
@@ -456,18 +481,21 @@ const StudentDashboard = () => {
             description="Jobs applied"
             icon={Briefcase}
           />
+
           <StatsCard
             title="Events"
             value={dashboardStats.eventAttendances}
             description="Events attended"
             icon={Calendar}
           />
+
           <StatsCard
             title="Mentorships"
             value={dashboardStats.mentorshipSessions}
             description="Guidance sessions"
             icon={MessageSquare}
           />
+
           <StatsCard
             title="Achievement Score"
             value={dashboardStats.achievementPoints}
@@ -484,24 +512,30 @@ const StudentDashboard = () => {
               <Star className="h-5 w-5 text-yellow-500" />
               Profile Completion
             </CardTitle>
+
             <CardDescription>
               Complete your profile for better opportunities
             </CardDescription>
           </CardHeader>
+
           <CardContent>
             <div className="space-y-4">
               <div className="flex justify-between">
                 <span className="font-medium">Completion Status</span>
+
                 <span className="font-bold text-primary">
                   {dashboardStats.profileCompletion}%
                 </span>
               </div>
+
               <Progress value={dashboardStats.profileCompletion} className="h-3" />
+
               {dashboardStats.profileCompletion < 100 && (
                 <div className="flex justify-end">
                   <Button variant="outline" size="sm" asChild>
                     <Link to="/profile/edit">
-                      Complete Profile <ArrowRight className="h-3 w-3 ml-1" />
+                      Complete Profile
+                      <ArrowRight className="h-3 w-3 ml-1" />
                     </Link>
                   </Button>
                 </div>
@@ -516,6 +550,7 @@ const StudentDashboard = () => {
             <CardHeader>
               <CardTitle>Recent Activity</CardTitle>
             </CardHeader>
+
             <CardContent>
               <ul className="space-y-3">
                 {recentActivities.map((activity, i) => (

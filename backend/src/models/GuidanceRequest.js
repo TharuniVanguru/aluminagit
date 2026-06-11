@@ -1,336 +1,218 @@
-const mongoose =
-  require("mongoose");
-
+const mongoose = require("mongoose");
 
 // ==========================================
 // GUIDANCE REQUEST SCHEMA
 // ==========================================
-const guidanceRequestSchema =
-  new mongoose.Schema(
-
-    {
-
-      // ====================================
-      // STUDENT
-      // ====================================
-      studentId: {
-
-        type:
-          mongoose.Schema.Types.ObjectId,
-
-        ref: "User",
-
-        required: true,
-
-        index: true,
-
-      },
-
-      studentName: {
-
-        type: String,
-
-        required: true,
-
-        trim: true,
-
-      },
-
-
-      // ====================================
-      // ALUMNI
-      // ====================================
-      alumniId: {
-
-        type:
-          mongoose.Schema.Types.ObjectId,
-
-        ref: "User",
-
-        required: true,
-
-        index: true,
-
-      },
-
-      alumniName: {
-
-        type: String,
-
-        required: true,
-
-        trim: true,
-
-      },
-
-
-      // ====================================
-      // GUIDANCE DETAILS
-      // ====================================
-      domain: {
-
-        type: String,
-
-        required: true,
-
-        trim: true,
-
-        index: true,
-
-      },
-
-      topic: {
-
-        type: String,
-
-        required: true,
-
-        trim: true,
-
-      },
-
-      description: {
-
-        type: String,
-
-        required: true,
-
-        trim: true,
-
-        maxlength: 3000,
-
-      },
-
-
-      // ====================================
-      // PRIORITY / URGENCY
-      // ====================================
-      urgency: {
-
-        type: String,
-
-        enum: [
-
-          "Low",
-
-          "Medium",
-
-          "High",
-
-        ],
-
-        default: "Medium",
-
-      },
-
-      priorityScore: {
-
-        type: Number,
-
-        default: 0,
-
-      },
-
-
-      // ====================================
-      // STATUS
-      // ====================================
-      status: {
-
-        type: String,
-
-        enum: [
-
-          "Pending",
-
-          "Accepted",
-
-          "Rejected",
-
-          "Scheduled",
-
-          "Completed",
-
-          "Cancelled",
-
-        ],
-
-        default: "Pending",
-
-        index: true,
-
-      },
-
-
-      // ====================================
-      // MEETING DETAILS
-      // ====================================
-      meetingLink: {
-
-        type: String,
-
-        default: "",
-
-        trim: true,
-
-      },
-
-      scheduledDate: {
-
-        type: Date,
-
-      },
-
-      duration: {
-
-        type: Number,
-
-        default: 30,
-
-      },
-
-      reminderSent: {
-
-        type: Boolean,
-
-        default: false,
-
-      },
-
-
-      // ====================================
-      // RESOURCES
-      // ====================================
-      resources: [
-
-        {
-
-          title: String,
-
-          link: String,
-
-        },
-
-      ],
-
-
-      // ====================================
-      // NOTES
-      // ====================================
-      mentorNotes: {
-
-        type: String,
-
-        default: "",
-
-      },
-
-      studentNotes: {
-
-        type: String,
-
-        default: "",
-
-      },
-
-
-      // ====================================
-      // FEEDBACK
-      // ====================================
-      feedback: {
-
-        type: String,
-
-        default: "",
-
-        maxlength: 1000,
-
-      },
-
-
-      // ====================================
-      // RATING
-      // ====================================
-      rating: {
-
-        type: Number,
-
-        min: 1,
-
-        max: 5,
-
-      },
-
-
-      // ====================================
-      // COMPLETION
-      // ====================================
-      completedAt: {
-
-        type: Date,
-
-      },
-
-
-      // ====================================
-      // CANCELLATION
-      // ====================================
-      cancellationReason: {
-
-        type: String,
-
-        default: "",
-
-      },
-
+const guidanceRequestSchema = new mongoose.Schema(
+  {
+    studentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
     },
 
-    {
+    studentName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
 
-      timestamps: true,
+    studentEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: "",
+    },
 
-    }
+    alumniId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
 
-  );
+    alumniName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
 
+    alumniEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: "",
+    },
+
+    domain: {
+      type: String,
+      required: true,
+      trim: true,
+      index: true,
+    },
+
+    topic: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    description: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 3000,
+    },
+
+    category: {
+      type: String,
+      enum: [
+        "General",
+        "Career Guidance",
+        "Project Help",
+        "Interview Prep",
+        "Resume Review",
+        "Higher Studies",
+        "Startup Mentorship",
+        "Technical Doubt",
+      ],
+      default: "General",
+    },
+
+    urgency: {
+      type: String,
+      enum: ["Low", "Medium", "High"],
+      default: "Medium",
+    },
+
+    status: {
+      type: String,
+      enum: [
+        "Pending",
+        "Accepted",
+        "Rejected",
+        "Scheduled",
+        "Completed",
+        "Cancelled",
+      ],
+      default: "Pending",
+      index: true,
+    },
+
+    meetingLink: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    scheduledDate: {
+      type: Date,
+      default: null,
+    },
+
+    duration: {
+      type: Number,
+      default: 30,
+    },
+
+    mentorNotes: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    studentNotes: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    resources: [
+      {
+        title: {
+          type: String,
+          trim: true,
+          default: "",
+        },
+        link: {
+          type: String,
+          trim: true,
+          default: "",
+        },
+      },
+    ],
+
+    feedback: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 1000,
+    },
+
+    rating: {
+      type: Number,
+      min: 1,
+      max: 5,
+      default: null,
+    },
+
+    acceptedAt: {
+      type: Date,
+      default: null,
+    },
+
+    rejectedAt: {
+      type: Date,
+      default: null,
+    },
+
+    completedAt: {
+      type: Date,
+      default: null,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
 
 // ==========================================
 // INDEXES
 // ==========================================
+guidanceRequestSchema.index({ studentId: 1, createdAt: -1 });
+guidanceRequestSchema.index({ alumniId: 1, createdAt: -1 });
+guidanceRequestSchema.index({ status: 1, createdAt: -1 });
 guidanceRequestSchema.index({
-
-  studentId: 1,
-
-  alumniId: 1,
-
-  status: 1,
-
+  topic: "text",
+  description: "text",
+  domain: "text",
+  studentName: "text",
+  alumniName: "text",
 });
 
-guidanceRequestSchema.index({
+// ==========================================
+// AUTO DATE UPDATES
+// ==========================================
+guidanceRequestSchema.pre("save", function () {
+  if (this.isModified("status")) {
+    if (this.status === "Accepted" && !this.acceptedAt) {
+      this.acceptedAt = new Date();
+    }
 
-  domain: 1,
+    if (this.status === "Rejected" && !this.rejectedAt) {
+      this.rejectedAt = new Date();
+    }
 
-  urgency: 1,
-
+    if (this.status === "Completed" && !this.completedAt) {
+      this.completedAt = new Date();
+    }
+  }
 });
 
+const GuidanceRequest = mongoose.model(
+  "GuidanceRequest",
+  guidanceRequestSchema
+);
 
-// ==========================================
-// MODEL
-// ==========================================
-const GuidanceRequest =
-  mongoose.model(
-
-    "GuidanceRequest",
-
-    guidanceRequestSchema
-
-  );
-
-
-// ==========================================
-// EXPORT
-// ==========================================
-module.exports =
-  GuidanceRequest;
+module.exports = GuidanceRequest;
