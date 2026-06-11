@@ -3,7 +3,7 @@ FastAPI ML Service for Alumina / AlumniConnect
 Enhanced ML mentor recommendation engine using:
 TF-IDF, K-Means clustering, cosine similarity, PCA, Elbow method,
 Silhouette score, skill gap analysis, learning path, peer suggestions,
-profile scoring, and domain-wise dashboard summaries.
+profile scoring, domain-wise dashboard summaries, and Hugging Face AI-generated insights.
 """
 
 import os
@@ -11,6 +11,8 @@ import re
 import json
 import difflib
 import logging
+import urllib.request
+import urllib.error
 from collections import Counter, defaultdict
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -46,6 +48,9 @@ load_dotenv(os.path.join("..", "backend", ".env"))
 MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
 DATABASE_NAME = os.getenv("DATABASE_NAME", "alumniconnect")
 ML_SERVICE_URL = os.getenv("ML_SERVICE_URL", "http://localhost:8000")
+HF_TOKEN = os.getenv("HF_TOKEN", "")
+HF_URL = os.getenv("HF_URL", "https://router.huggingface.co/v1/chat/completions")
+HF_MODEL = os.getenv("HF_MODEL", "openai/gpt-oss-120b:fastest")
 
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 os.makedirs(STATIC_DIR, exist_ok=True)
@@ -105,6 +110,7 @@ class AlumniRecommendation(BaseModel):
     confidenceLevel: Optional[str] = None
     matchedKeywords: List[str] = []
     reason: str
+    aiReason: Optional[str] = None
     clusterName: Optional[str] = None
     mentorQualityScore: Optional[float] = None
     finalScore: Optional[float] = None
@@ -132,6 +138,15 @@ class ModelEvaluation(BaseModel):
     explanation: str
 
 
+class AIGeneratedInsights(BaseModel):
+    careerPath: Optional[str] = None
+    learningPath: Optional[str] = None
+    skillGapExplanation: Optional[str] = None
+    mentorRecommendationReason: Optional[str] = None
+    nextSteps: Optional[str] = None
+    source: Optional[str] = None
+
+
 class RecommendationResponse(BaseModel):
     studentName: str
     studentId: Optional[str]
@@ -153,6 +168,7 @@ class RecommendationResponse(BaseModel):
     skillGapAnalysis: Optional[List[SkillGapItem]] = None
     learningRecommendations: Optional[List[LearningRecommendation]] = None
     careerPathRecommendation: Optional[CareerPathRecommendation] = None
+    aiGeneratedInsights: Optional[AIGeneratedInsights] = None
     studentPeers: Optional[List[PeerSuggestion]] = None
 
 
@@ -712,7 +728,55 @@ class MLRecommendationEngine:
     # -----------------------------
 
     def _extract_skill_tokens(self, text):
-        return self._clean_words(text)
+        """Return only useful technical/career-skill tokens.
+
+        This prevents words such as mentorship, career, resume, placement,
+        internships, and interview from being treated as skill gaps.
+        """
+        tokens = self._clean_words(text)
+
+        non_skill_tokens = {
+            "mentor", "mentors", "mentorship", "guidance", "career",
+            "placement", "placements", "internship", "internships",
+            "resume", "interview", "interviews", "job", "jobs",
+            "student", "students", "alumni", "profile", "profiles",
+            "learning", "learn", "beginner", "advanced", "project",
+            "projects", "support", "help", "college", "university",
+            "cse", "ece", "eee", "it", "information", "technology"
+        }
+
+        technical_tokens = {
+            # Data / AI
+            "python", "sql", "statistics", "statistical", "analytics",
+            "analysis", "visualization", "tableau", "powerbi", "excel",
+            "pandas", "numpy", "scikit", "sklearn", "tensorflow",
+            "pytorch", "machine", "data", "science", "models",
+            "modeling", "regression", "classification", "nlp", "deep",
+            # Web / software
+            "html", "css", "javascript", "typescript", "react",
+            "node", "express", "mongodb", "backend", "frontend",
+            "fullstack", "api", "apis", "git", "github",
+            # Cloud / DevOps
+            "cloud", "aws", "azure", "gcp", "linux", "docker",
+            "kubernetes", "terraform", "devops", "cicd", "ci", "cd",
+            "networking", "serverless", "lambda", "ec2", "s3",
+            # Cybersecurity
+            "cybersecurity", "security", "network", "firewall",
+            "cryptography", "penetration", "ethical", "hacking", "owasp",
+            # Embedded / IoT
+            "iot", "embedded", "arduino", "microcontroller", "vlsi",
+            "electronics", "sensor"
+        }
+
+        # Keep known technical tokens and common multi-domain technical words.
+        filtered = {
+            token for token in tokens
+            if token not in non_skill_tokens and (
+                token in technical_tokens or len(token) > 3
+            )
+        }
+
+        return filtered
 
     def _top_skills_for_cluster(self, cluster, top_n=12):
         cluster_data = self.data[self.data["Cluster"] == cluster]
@@ -810,6 +874,13 @@ class MLRecommendationEngine:
     def _career_path_for_domain(self, domain, cluster_name):
         text = f"{domain} {cluster_name}".lower()
 
+        if any(k in text for k in ["cloud", "aws", "azure", "devops", "kubernetes", "docker", "terraform"]):
+            return {
+                "domain": domain or "Cloud Computing",
+                "path": ["Cloud Support Associate", "Cloud Engineer", "DevOps Engineer", "Cloud Solutions Architect"],
+                "reason": "This path matches cloud computing skills and supports growth into cloud infrastructure, DevOps, automation, and architecture roles.",
+            }
+
         if any(k in text for k in ["data", "machine", "ai", "analytics", "science"]):
             return {
                 "domain": domain or "AI / ML / Data Science",
@@ -843,6 +914,304 @@ class MLRecommendationEngine:
             "path": ["Technical Intern", "Junior Developer / Analyst", "Specialized Engineer"],
             "reason": "This general path is suggested because the profile has mixed or limited domain information.",
         }
+
+    # -----------------------------
+    # Hugging Face AI insights
+    # -----------------------------
+
+    def _clean_ai_generated_text(self, text):
+        if not text:
+            return ""
+
+        cleaned = str(text)
+        cleaned = re.sub(r"```[\s\S]*?```", "", cleaned)
+        cleaned = re.sub(r"^#{1,6}\s*", "", cleaned, flags=re.MULTILINE)
+        cleaned = re.sub(r"[*_~`|]", "", cleaned)
+        cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+        cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+        return cleaned.strip()
+
+    def _call_hugging_face_chat(self, prompt):
+        """
+        Calls the same Hugging Face chat-completions style API used by the app chatbot.
+        If the token/model is missing or Hugging Face fails, it returns None so the
+        ML service can still show normal ML results.
+        """
+        if not HF_TOKEN:
+            logger.warning("HF_TOKEN missing. Skipping AI-generated insights.")
+            return None
+
+        payload = {
+            "model": HF_MODEL,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are Alumina Career Guide. Generate practical, personalized, "
+                        "beginner-friendly career guidance using the student profile first. "
+                        "Student domain, skills, interests, bio, and profile details are the primary source. "
+                        "ML cluster and mentor scores are secondary context only. "
+                        "If student domain and ML cluster are different, prioritize the student domain. "
+                        "Do not invent fake scores, fake people, fake companies, or unrelated career paths. "
+                        "Do not say you are an AI model. Use simple English."
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": prompt,
+                },
+            ],
+            "temperature": 0.45,
+            "max_tokens": 900,
+        }
+
+        data = json.dumps(payload).encode("utf-8")
+        request = urllib.request.Request(
+            HF_URL,
+            data=data,
+            headers={
+                "Authorization": f"Bearer {HF_TOKEN}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                body = json.loads(response.read().decode("utf-8"))
+                raw_text = body.get("choices", [{}])[0].get("message", {}).get("content", "")
+                return self._clean_ai_generated_text(raw_text)
+        except urllib.error.HTTPError as e:
+            error_body = e.read().decode("utf-8", errors="ignore")
+            logger.error(f"Hugging Face HTTP error: {e.code} - {error_body}")
+            return None
+        except Exception as e:
+            logger.error(f"Hugging Face AI insight generation failed: {e}")
+            return None
+
+    def _fallback_ai_insights(self, student_row, recommendations_sorted, skill_gap_analysis, learning_recommendations, career_path):
+        top_mentor = recommendations_sorted[0] if recommendations_sorted else {}
+        missing_skills = [gap.get("skill", "") for gap in skill_gap_analysis[:5] if gap.get("skill")]
+        learning_steps = [rec.get("resource", "") for rec in learning_recommendations[:4] if rec.get("resource")]
+
+        return {
+            "careerPath": (
+                f"Based on the ML cluster '{student_row.get('ClusterName', '')}', a suitable path is: "
+                f"{' → '.join(career_path.get('path', []))}."
+            ),
+            "learningPath": " Focus on: " + "; ".join(learning_steps) if learning_steps else "Build one project and update your profile with skills, projects, and LinkedIn.",
+            "skillGapExplanation": "Important missing skills to improve matching: " + ", ".join(missing_skills) if missing_skills else "Your current skills are close to the cluster requirements. Keep adding projects.",
+            "mentorRecommendationReason": (
+                f"{top_mentor.get('name', 'The top mentor')} is recommended because of profile similarity, "
+                f"matched keywords, mentor availability, and the ML final score."
+            ),
+            "nextSteps": "Update profile skills, complete one mini project, and contact the recommended alumni mentor for guidance.",
+            "source": "Fallback ML rule-based summary because Hugging Face was unavailable.",
+        }
+
+    def _build_ai_generated_insights(self, student_row, recommendations_sorted, skill_gap_analysis, learning_recommendations, career_path):
+        top_alumni_text = []
+        for rec in recommendations_sorted[:3]:
+            top_alumni_text.append(
+                f"- {rec.get('name', '')}: {rec.get('matchPercentage', 0)}% match, "
+                f"{rec.get('confidenceLevel', '')}, role: {rec.get('jobRole', '')}, "
+                f"company: {rec.get('company', '')}, matched keywords: {', '.join(rec.get('matchedKeywords', []))}"
+            )
+
+        skill_gap_text = []
+        for gap in skill_gap_analysis[:6]:
+            skill_gap_text.append(
+                f"- {gap.get('skill', '')}: {gap.get('currentStatus', '')}. Action: {gap.get('recommendedAction', '')}"
+            )
+
+        learning_text = []
+        for rec in learning_recommendations[:5]:
+            learning_text.append(
+                f"- {rec.get('skill', '')} ({rec.get('priority', '')} priority): {rec.get('resource', '')}"
+            )
+
+        prompt = f"""
+Student profile:
+Name: {student_row.get('Name', '')}
+Email: {student_row.get('Email', '')}
+Domain: {student_row.get('Domain', '')}
+Branch: {student_row.get('Branch', '')}
+Skills: {student_row.get('Skills', '')}
+Interests: {student_row.get('Interests', '')}
+Bio: {student_row.get('Bio', '')}
+Assigned ML cluster: {student_row.get('ClusterName', '')}
+
+ML calculated career path fallback:
+Domain: {career_path.get('domain', '')}
+Path: {' → '.join(career_path.get('path', []))}
+Reason: {career_path.get('reason', '')}
+
+ML skill gaps:
+{chr(10).join(skill_gap_text) if skill_gap_text else 'No major skill gaps found.'}
+
+ML learning recommendations:
+{chr(10).join(learning_text) if learning_text else 'No learning recommendations found.'}
+
+Top alumni recommendations calculated by ML:
+{chr(10).join(top_alumni_text) if top_alumni_text else 'No alumni recommendations found.'}
+
+Important rules:
+- Base the guidance mainly on the student profile: domain, skills, interests, bio, branch, and current profile gaps.
+- Use the ML cluster only as secondary context.
+- If Domain and Assigned ML cluster are different, prioritize Domain.
+- For Cloud Computing, focus on cloud career steps such as Cloud Support Associate, Cloud Engineer, DevOps Engineer, Cloud Solutions Architect, AWS/Azure, Linux, Docker, Kubernetes, Terraform, CI/CD, and cloud security.
+- Do not force Web Development skills unless they clearly support the student's domain.
+- Do not mention any alumni names other than the alumni listed above.
+- Do not create new people, companies, scores, or certifications.
+- Keep each section concise.
+
+Generate personalized output in this exact format:
+Career Path:
+<give a specific career path for this student's domain and current profile.>
+
+Learning Path:
+<give 4 to 6 learning steps based on the student's domain, current skills, and missing profile skills.>
+
+Skill Gap Explanation:
+<explain the most important missing skills for this student's domain and why they matter.>
+
+Mentor Recommendation Reason:
+<explain why the listed alumni are useful mentors based on the ML scores, roles, skills, and matched keywords.>
+
+Next Steps:
+<give 3 practical next steps for the student inside Alumina.>
+""".strip()
+
+        ai_text = self._call_hugging_face_chat(prompt)
+
+        if not ai_text:
+            return self._fallback_ai_insights(
+                student_row,
+                recommendations_sorted,
+                skill_gap_analysis,
+                learning_recommendations,
+                career_path,
+            )
+
+        def section(name, next_names):
+            start_pattern = rf"{name}\s*:"
+            start = re.search(start_pattern, ai_text, re.IGNORECASE)
+            if not start:
+                return ""
+            start_index = start.end()
+            end_index = len(ai_text)
+            for next_name in next_names:
+                next_match = re.search(rf"\n\s*{next_name}\s*:", ai_text[start_index:], re.IGNORECASE)
+                if next_match:
+                    end_index = start_index + next_match.start()
+                    break
+            return ai_text[start_index:end_index].strip()
+
+        return {
+            "careerPath": section("Career Path", ["Learning Path", "Skill Gap Explanation", "Mentor Recommendation Reason", "Next Steps"]),
+            "learningPath": section("Learning Path", ["Skill Gap Explanation", "Mentor Recommendation Reason", "Next Steps"]),
+            "skillGapExplanation": section("Skill Gap Explanation", ["Mentor Recommendation Reason", "Next Steps"]),
+            "mentorRecommendationReason": section("Mentor Recommendation Reason", ["Next Steps"]),
+            "nextSteps": section("Next Steps", []),
+            "source": f"Generated using Hugging Face model: {HF_MODEL}",
+        }
+
+    def _fallback_ai_reason_for_recommendation(self, student_row, recommendation):
+        matched_keywords = recommendation.get("matchedKeywords", []) or []
+        keyword_text = ", ".join(matched_keywords[:5])
+
+        student_name = str(student_row.get("Name", "the student") or "the student")
+        student_domain = str(student_row.get("Domain", "") or "").strip()
+
+        alumni_name = recommendation.get("name", "This alumni")
+        alumni_role = recommendation.get("jobRole", "mentor") or "mentor"
+        alumni_company = recommendation.get("company", "") or ""
+        alumni_domain = recommendation.get("domain", "") or ""
+        match_percentage = recommendation.get("matchPercentage", 0)
+
+        role_text = alumni_role
+        if alumni_company:
+            role_text += f" at {alumni_company}"
+
+        same_domain = (
+            student_domain and alumni_domain and
+            student_domain.strip().lower() == alumni_domain.strip().lower()
+        )
+
+        if keyword_text:
+            if same_domain:
+                return (
+                    f"{alumni_name} is recommended for {student_name} because the {role_text} profile "
+                    f"aligns with {student_domain} and shares keywords such as {keyword_text}. "
+                    f"The {match_percentage}% match score supports this recommendation."
+                )
+
+            return (
+                f"{alumni_name} is recommended for {student_name} as an exploratory mentor because the profile "
+                f"shares keywords such as {keyword_text}. The {match_percentage}% match score shows this is a limited match, "
+                f"so this mentor is useful mainly for broader technical guidance."
+            )
+
+        return (
+            f"{alumni_name} is included as an exploratory mentor for {student_name} based on ML profile similarity "
+            f"and mentor availability. This is a lower-confidence recommendation, so same-domain mentors should be prioritized first."
+        )
+
+    def _build_ai_reason_for_recommendation(self, student_row, recommendation):
+        prompt = f"""
+Student profile:
+Name: {student_row.get('Name', '')}
+Domain: {student_row.get('Domain', '')}
+Branch: {student_row.get('Branch', '')}
+Skills: {student_row.get('Skills', '')}
+Interests: {student_row.get('Interests', '')}
+Bio: {student_row.get('Bio', '')}
+Assigned ML cluster: {student_row.get('ClusterName', '')}
+
+Recommended alumni profile:
+Name: {recommendation.get('name', '')}
+Domain: {recommendation.get('domain', '')}
+Job role: {recommendation.get('jobRole', '')}
+Company: {recommendation.get('company', '')}
+Branch: {recommendation.get('branch', '')}
+Match percentage: {recommendation.get('matchPercentage', 0)}%
+Confidence level: {recommendation.get('confidenceLevel', '')}
+Matched keywords: {', '.join(recommendation.get('matchedKeywords', []))}
+
+Write one short recommendation reason for this alumni only.
+Rules:
+- Mention only this alumni: {recommendation.get('name', '')}.
+- Do not mention any other alumni names.
+- Base the reason on the student profile, alumni role/domain, match percentage, and matched keywords.
+- If the alumni domain is different from the student domain or the match is below 10%, call it an exploratory/limited match.
+- Do not falsely say different domains align.
+- Keep it 2 to 3 sentences.
+- Simple English.
+- No headings, no bullets, no markdown.
+""".strip()
+
+        ai_text = self._call_hugging_face_chat(prompt)
+        if not ai_text:
+            return self._fallback_ai_reason_for_recommendation(student_row, recommendation)
+
+        cleaned = " ".join(ai_text.split())
+
+        # Guardrail: if the model accidentally mentions other recommended alumni,
+        # fall back to a safe single-alumni reason.
+        current_name = str(recommendation.get("name", "")).lower()
+        for other in ["rahul", "tharuni", "priya", "arjun", "akila", "akhila", "lisa", "rishitha", "teja"]:
+            if other in cleaned.lower() and other not in current_name:
+                return self._fallback_ai_reason_for_recommendation(student_row, recommendation)
+
+        return cleaned
+
+    def _add_ai_reasons_to_recommendations(self, student_row, recommendations_sorted):
+        updated = []
+        for recommendation in recommendations_sorted:
+            rec_copy = dict(recommendation)
+            rec_copy["aiReason"] = self._build_ai_reason_for_recommendation(student_row, rec_copy)
+            updated.append(rec_copy)
+        return updated
 
     # -----------------------------
     # Peers
@@ -1189,17 +1558,43 @@ class MLRecommendationEngine:
                 "finalScore": final_score,
             })
 
-        recommendations_sorted = sorted(
+        sorted_recommendations = sorted(
             recommendations,
             key=lambda x: (x["finalScore"], x["matchPercentage"]),
             reverse=True
-        )[: int(top_k or 3)]
+        )
+
+        # Presentation-quality filtering:
+        # Hide very low-match alumni so the UI does not show weak or unrelated
+        # recommendations such as a cybersecurity mentor for a data-science student.
+        # If no one crosses the threshold, keep the best available mentor so the
+        # page never becomes empty.
+        min_visible_match = 10.0
+        recommendations_sorted = [
+            rec for rec in sorted_recommendations
+            if float(rec.get("matchPercentage", 0) or 0) >= min_visible_match
+        ][: int(top_k or 3)]
+
+        if not recommendations_sorted and sorted_recommendations:
+            recommendations_sorted = sorted_recommendations[:1]
 
         skill_gap_analysis = self._build_skill_gap_analysis(student_row)
         learning_recommendations = self._build_learning_recommendations(student_row)
         student_peers = self._build_student_peers(student_index, top_k=3)
         career_path = self._career_path_for_domain(student_row.get("Domain", ""), student_cluster_name)
         profile_score = self._profile_score(student_row)
+        ai_generated_insights = self._build_ai_generated_insights(
+            student_row,
+            recommendations_sorted,
+            skill_gap_analysis,
+            learning_recommendations,
+            career_path,
+        )
+
+        recommendations_with_ai_reasons = self._add_ai_reasons_to_recommendations(
+            student_row,
+            recommendations_sorted,
+        )
 
         return {
             "studentName": student_row.get("Name", student_name or ""),
@@ -1218,10 +1613,11 @@ class MLRecommendationEngine:
             "finalSegmentedUsers": self._build_final_segmented_users(),
             "clusterSummary": self._build_cluster_summary(),
             "graphs": self._build_graph_urls(base_url=base_url),
-            "recommendations": recommendations_sorted,
+            "recommendations": recommendations_with_ai_reasons,
             "skillGapAnalysis": skill_gap_analysis,
             "learningRecommendations": learning_recommendations,
             "careerPathRecommendation": career_path,
+            "aiGeneratedInsights": ai_generated_insights,
             "studentPeers": student_peers,
         }
 

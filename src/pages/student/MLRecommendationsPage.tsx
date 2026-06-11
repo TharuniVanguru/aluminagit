@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 
 import { Header } from "@/components/layout/Header";
@@ -6,9 +6,9 @@ import { Header } from "@/components/layout/Header";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
+  CardDescription,
 } from "@/components/ui/card";
 
 import { Button } from "@/components/ui/button";
@@ -16,48 +16,43 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
 import {
+  Brain,
+  Search,
+  UserRound,
+  Briefcase,
+  GraduationCap,
+  Percent,
+  Sparkles,
+  Loader2,
   AlertTriangle,
   BarChart3,
-  BookOpen,
-  Brain,
-  Briefcase,
-  CheckCircle2,
-  Database,
-  Gauge,
-  GraduationCap,
-  Lightbulb,
-  Loader2,
   Network,
-  Percent,
-  PieChart,
-  Route,
-  Search,
-  Sparkles,
-  Table2,
-  Target,
-  TrendingUp,
-  UserRound,
-  Users,
   Workflow,
+  Database,
+  Users,
+  Table2,
+  Route,
+  Lightbulb,
+  CheckCircle2,
 } from "lucide-react";
 
 import api from "@/utils/api";
 
 interface Recommendation {
   name: string;
-  email: string;
-  domain: string;
-  branch: string;
-  company: string;
-  jobRole: string;
-  clusterName: string;
+  email?: string;
+  domain?: string;
+  branch?: string;
+  company?: string;
+  jobRole?: string;
+  clusterName?: string;
   matchPercentage: number;
   confidenceLevel?: string;
   matchedKeywords?: string[];
   mentorQualityScore?: number;
   finalScore?: number;
-  linkedinUrl?: string;
   reason: string;
+  aiReason?: string;
 }
 
 interface ClusterSummary {
@@ -73,8 +68,8 @@ interface ClusterSummary {
 interface SegmentedUser {
   name: string;
   role: string;
-  domain: string;
-  branch: string;
+  domain?: string;
+  branch?: string;
   cluster: number;
   clusterName: string;
   baseClusterName?: string;
@@ -95,45 +90,31 @@ interface SkillGapItem {
   recommendedAction: string;
 }
 
+interface CareerPathRecommendation {
+  domain: string;
+  path: string[];
+  reason: string;
+  aiReason?: string;
+}
+
 interface PeerSuggestion {
   name: string;
-  email: string;
-  domain: string;
-  branch: string;
+  email?: string;
+  domain?: string;
+  branch?: string;
   linkedinUrl?: string;
   similarityScore: number;
   commonInterests: string[];
   collaborationReason?: string;
 }
 
-interface CareerPathRecommendation {
-  domain: string;
-  path: string[];
-  reason: string;
-}
-
-interface ProfileScore {
-  profileCompletenessScore: number;
-  profileImprovementScore: number;
-  profileStrength: string;
-  missingFields: string[];
-  improvementSuggestions: string[];
-}
-
-interface DomainSummary {
-  domain: string;
-  totalProfiles: number;
-  students: number;
-  alumni: number;
-  averageProfileCompleteness: number;
-}
-
-interface ModelEvaluation {
-  selectedK: number;
-  bestKBySilhouette?: number | null;
-  silhouetteScore?: number | null;
-  clusterQuality: string;
-  explanation: string;
+interface AIGeneratedInsights {
+  careerPath?: string;
+  learningPath?: string;
+  skillGapExplanation?: string;
+  mentorRecommendationReason?: string;
+  nextSteps?: string;
+  source?: string;
 }
 
 interface MLGraphs {
@@ -146,43 +127,45 @@ interface MLGraphs {
 interface MLResponse {
   success: boolean;
   studentName: string;
-  studentId?: string;
-  matchedBy?: string;
-  studentEmail: string;
-  studentDomain: string;
+  studentEmail?: string;
+  studentDomain?: string;
   assignedCluster: string;
   totalProfilesUsed: number;
   totalStudents: number;
   totalAlumni: number;
   optimalK: number;
-  modelEvaluation?: ModelEvaluation;
-  profileScore?: ProfileScore;
-  domainSummary?: DomainSummary[];
+  modelEvaluation?: {
+    selectedK: number;
+    bestKBySilhouette?: number | null;
+    silhouetteScore?: number | null;
+    clusterQuality: string;
+    explanation: string;
+  };
+  profileScore?: {
+    profileCompletenessScore: number;
+    profileImprovementScore: number;
+    profileStrength: string;
+    missingFields: string[];
+    improvementSuggestions: string[];
+  };
   finalSegmentedUsers?: SegmentedUser[];
   clusterSummary: ClusterSummary[];
   recommendations: Recommendation[];
   skillGapAnalysis?: SkillGapItem[];
   learningRecommendations?: LearningRecommendation[];
   careerPathRecommendation?: CareerPathRecommendation;
+  aiGeneratedInsights?: AIGeneratedInsights;
   studentPeers?: PeerSuggestion[];
   graphs: MLGraphs;
   message?: string;
 }
 
-const getConfidenceVariant = (confidence?: string) => {
-  const value = (confidence || "").toLowerCase();
-
-  if (value.includes("strong")) return "default";
-  if (value.includes("moderate")) return "secondary";
-  return "outline";
-};
-
-const formatNumber = (value?: number | null, digits = 2) => {
-  if (value === undefined || value === null || Number.isNaN(value)) {
-    return "N/A";
-  }
-
-  return Number(value).toFixed(digits);
+const splitLines = (text?: string) => {
+  if (!text) return [];
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
 };
 
 const MLRecommendationsPage = () => {
@@ -193,27 +176,22 @@ const MLRecommendationsPage = () => {
   const suggestTimer = useRef<number | null>(null);
 
   const [data, setData] = useState<MLResponse | null>(null);
-  const [learningPathData, setLearningPathData] =
-    useState<LearningRecommendation[] | null>(null);
-  const [skillGapData, setSkillGapData] = useState<SkillGapItem[] | null>(null);
-  const [careerPathData, setCareerPathData] =
-    useState<CareerPathRecommendation | null>(null);
-  const [profileScoreData, setProfileScoreData] =
-    useState<ProfileScore | null>(null);
-  const [peerSuggestionsData, setPeerSuggestionsData] =
-    useState<PeerSuggestion[] | null>(null);
-
+  const [learningPathData, setLearningPathData] = useState<LearningRecommendation[] | null>(null);
+  const [peerSuggestionsData, setPeerSuggestionsData] = useState<PeerSuggestion[] | null>(null);
   const [lastQueriedStudentName, setLastQueriedStudentName] = useState("");
+
   const [isLoading, setIsLoading] = useState(false);
   const [isLearningPathLoading, setIsLearningPathLoading] = useState(false);
-  const [isPeerSuggestionsLoading, setIsPeerSuggestionsLoading] =
-    useState(false);
+  const [isPeerSuggestionsLoading, setIsPeerSuggestionsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [secondaryError, setSecondaryError] = useState("");
 
   const fetchRecommendations = async () => {
     try {
-      if (!studentName.trim() && !studentId.trim()) {
+      const cleanName = studentName.trim();
+      const cleanId = studentId.trim();
+
+      if (!cleanName && !cleanId) {
         setErrorMessage("Please enter your full name or student ID.");
         return;
       }
@@ -226,12 +204,12 @@ const MLRecommendationsPage = () => {
       const params = new URLSearchParams();
       params.append("topK", "3");
 
-      if (studentId.trim()) {
-        params.append("studentId", studentId.trim());
+      if (cleanId) {
+        params.append("studentId", cleanId);
       }
 
-      const path = studentName.trim()
-        ? `/ml/recommendations/${encodeURIComponent(studentName.trim())}`
+      const path = cleanName
+        ? `/ml/recommendations/${encodeURIComponent(cleanName)}`
         : "/ml/recommendations";
 
       const response = await api.get(
@@ -239,18 +217,14 @@ const MLRecommendationsPage = () => {
       );
 
       setData(response.data);
-      setLastQueriedStudentName(response.data.studentName || studentName.trim());
+      setLastQueriedStudentName(response.data.studentName || cleanName);
       setLearningPathData(response.data.learningRecommendations || null);
-      setSkillGapData(response.data.skillGapAnalysis || null);
-      setCareerPathData(response.data.careerPathRecommendation || null);
-      setProfileScoreData(response.data.profileScore || null);
       setPeerSuggestionsData(response.data.studentPeers || null);
     } catch (error: any) {
       console.log("ML RECOMMENDATION ERROR:", error);
-
       setErrorMessage(
         error?.response?.data?.message ||
-          error?.message ||
+          error?.response?.data?.detail ||
           "Unable to generate ML recommendations."
       );
     } finally {
@@ -260,9 +234,7 @@ const MLRecommendationsPage = () => {
 
   const fetchLearningPath = async () => {
     if (!lastQueriedStudentName) {
-      setSecondaryError(
-        "Please generate recommendations first or enter a valid student name."
-      );
+      setSecondaryError("Please generate recommendations first or enter a valid student name.");
       return;
     }
 
@@ -275,11 +247,7 @@ const MLRecommendationsPage = () => {
       );
 
       const result = response.data?.data || response.data;
-
       setLearningPathData(result?.learningRecommendations || null);
-      setSkillGapData(result?.skillGapAnalysis || null);
-      setCareerPathData(result?.careerPathRecommendation || null);
-      setProfileScoreData(result?.profileScore || null);
       setPeerSuggestionsData(result?.peerSuggestions || null);
     } catch (error: any) {
       console.log("ML LEARNING PATH ERROR:", error);
@@ -294,9 +262,7 @@ const MLRecommendationsPage = () => {
 
   const fetchPeerSuggestions = async () => {
     if (!lastQueriedStudentName) {
-      setSecondaryError(
-        "Please generate recommendations first or enter a valid student name."
-      );
+      setSecondaryError("Please generate recommendations first or enter a valid student name.");
       return;
     }
 
@@ -305,15 +271,11 @@ const MLRecommendationsPage = () => {
       setSecondaryError("");
 
       const response = await api.get(
-        `/ml/peer-suggestions/${encodeURIComponent(
-          lastQueriedStudentName
-        )}?top_k=5`
+        `/ml/peer-suggestions/${encodeURIComponent(lastQueriedStudentName)}?top_k=5`
       );
 
       setPeerSuggestionsData(
-        response.data?.data?.peerSuggestions ||
-          response.data?.peerSuggestions ||
-          null
+        response.data?.data?.peerSuggestions || response.data?.peerSuggestions || null
       );
     } catch (error: any) {
       console.log("ML PEER SUGGESTIONS ERROR:", error);
@@ -339,15 +301,14 @@ const MLRecommendationsPage = () => {
 
     suggestTimer.current = window.setTimeout(async () => {
       try {
-        const resp = await api.get(
-          `/ml/recommendations/suggest?student_name=${encodeURIComponent(
-            studentName.trim()
-          )}`
+        const response = await api.get(
+          `/ml/recommendations/suggest?student_name=${encodeURIComponent(studentName.trim())}`
         );
-        const items = resp.data?.suggestions || [];
+
+        const items = response.data?.suggestions || [];
         setSuggestions(items);
         setShowSuggestions(items.length > 0);
-      } catch (e) {
+      } catch (error) {
         setSuggestions([]);
         setShowSuggestions(false);
       }
@@ -370,15 +331,13 @@ const MLRecommendationsPage = () => {
   const effectiveLearningRecommendations =
     learningPathData || data?.learningRecommendations || [];
 
-  const effectiveSkillGaps = skillGapData || data?.skillGapAnalysis || [];
+  const effectivePeerSuggestions = peerSuggestionsData || data?.studentPeers || [];
+  const ai = data?.aiGeneratedInsights;
 
-  const effectiveCareerPath =
-    careerPathData || data?.careerPathRecommendation || null;
-
-  const effectiveProfileScore = profileScoreData || data?.profileScore || null;
-
-  const effectivePeerSuggestions =
-    peerSuggestionsData || data?.studentPeers || [];
+  const aiCareerLines = splitLines(ai?.careerPath);
+  const aiLearningLines = splitLines(ai?.learningPath);
+  const aiSkillGapLines = splitLines(ai?.skillGapExplanation);
+  const aiNextStepLines = splitLines(ai?.nextSteps);
 
   return (
     <div className="min-h-screen bg-background">
@@ -386,17 +345,9 @@ const MLRecommendationsPage = () => {
 
       <main className="max-w-7xl mx-auto px-4 py-8">
         <motion.div
-          initial={{
-            opacity: 0,
-            y: 18,
-          }}
-          animate={{
-            opacity: 1,
-            y: 0,
-          }}
-          transition={{
-            duration: 0.4,
-          }}
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
           className="space-y-8"
         >
           <Card className="rounded-3xl shadow-xl border-0 overflow-hidden">
@@ -407,12 +358,9 @@ const MLRecommendationsPage = () => {
                 </div>
 
                 <div>
-                  <h1 className="text-3xl font-bold">
-                    ML Mentor Recommendations
-                  </h1>
-
+                  <h1 className="text-3xl font-bold">ML Mentor Recommendations</h1>
                   <p className="text-white/90 mt-1">
-                    TF-IDF, K-Means, cosine similarity, Silhouette Score, skill gap analysis, career path, peer suggestions, and profile scoring.
+                    TF-IDF, K-Means, cosine similarity, Silhouette Score, skill gap analysis, learning path, and peer suggestions.
                   </p>
                 </div>
               </div>
@@ -424,25 +372,23 @@ const MLRecommendationsPage = () => {
                   <Input
                     value={studentName}
                     onChange={(e) => setStudentName(e.target.value)}
-                    placeholder="Enter your full name"
+                    placeholder="Enter your full name, example: Rishitha Matam"
                     className="h-12 rounded-xl"
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        fetchRecommendations();
-                      }
+                      if (e.key === "Enter") fetchRecommendations();
                     }}
                     onFocus={() => setShowSuggestions(suggestions.length > 0)}
                   />
 
                   {showSuggestions && suggestions.length > 0 && (
                     <div className="absolute z-50 left-0 right-0 mt-2 bg-white border rounded-xl shadow-md">
-                      {suggestions.map((s, i) => (
+                      {suggestions.map((suggestion, index) => (
                         <button
-                          key={`${s}-${i}`}
-                          onClick={() => applySuggestion(s)}
+                          key={`${suggestion}-${index}`}
+                          onClick={() => applySuggestion(suggestion)}
                           className="w-full text-left px-4 py-2 hover:bg-muted/50"
                         >
-                          {s}
+                          {suggestion}
                         </button>
                       ))}
                     </div>
@@ -455,9 +401,7 @@ const MLRecommendationsPage = () => {
                   placeholder="Enter your student ID (optional)"
                   className="h-12 rounded-xl"
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      fetchRecommendations();
-                    }
+                    if (e.key === "Enter") fetchRecommendations();
                   }}
                 />
               </div>
@@ -488,9 +432,7 @@ const MLRecommendationsPage = () => {
                     disabled={!lastQueriedStudentName || isLearningPathLoading}
                     className="h-12 rounded-xl px-6"
                   >
-                    {isLearningPathLoading
-                      ? "Loading learning path..."
-                      : "Load Learning Path"}
+                    {isLearningPathLoading ? "Loading learning path..." : "Load Learning Path"}
                   </Button>
 
                   <Button
@@ -499,9 +441,7 @@ const MLRecommendationsPage = () => {
                     disabled={!lastQueriedStudentName || isPeerSuggestionsLoading}
                     className="h-12 rounded-xl px-6"
                   >
-                    {isPeerSuggestionsLoading
-                      ? "Loading peers..."
-                      : "Load Peer Suggestions"}
+                    {isPeerSuggestionsLoading ? "Loading peers..." : "Load Peer Suggestions"}
                   </Button>
                 </div>
               </div>
@@ -530,7 +470,6 @@ const MLRecommendationsPage = () => {
                     <UserRound className="h-5 w-5 text-primary" />
                     Student Cluster Result
                   </CardTitle>
-
                   <CardDescription>
                     The student profile was processed using TF-IDF and grouped using K-Means clustering.
                   </CardDescription>
@@ -544,18 +483,12 @@ const MLRecommendationsPage = () => {
 
                   <div className="rounded-2xl bg-muted/50 p-4">
                     <p className="text-sm text-muted-foreground">Domain</p>
-                    <p className="text-lg font-semibold">
-                      {data.studentDomain || "Not provided"}
-                    </p>
+                    <p className="text-lg font-semibold">{data.studentDomain || "Not provided"}</p>
                   </div>
 
                   <div className="rounded-2xl bg-primary/10 p-4">
-                    <p className="text-sm text-muted-foreground">
-                      Assigned Cluster
-                    </p>
-                    <p className="text-lg font-semibold text-primary">
-                      {data.assignedCluster}
-                    </p>
+                    <p className="text-sm text-muted-foreground">Assigned Cluster</p>
+                    <p className="text-lg font-semibold text-primary">{data.assignedCluster}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -589,143 +522,97 @@ const MLRecommendationsPage = () => {
                   <CardContent className="p-5">
                     <Workflow className="h-6 w-6 text-primary mb-2" />
                     <p className="text-sm text-muted-foreground">Selected K</p>
-                    <p className="text-2xl font-bold">
-                      {data.modelEvaluation?.selectedK || data.optimalK}
-                    </p>
+                    <p className="text-2xl font-bold">{data.modelEvaluation?.selectedK || data.optimalK}</p>
                   </CardContent>
                 </Card>
               </div>
 
-              {data.modelEvaluation && (
+              {aiCareerLines.length > 0 && (
                 <Card className="rounded-3xl shadow-lg">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                      <Gauge className="h-5 w-5 text-primary" />
-                      ML Model Evaluation
+                      <Route className="h-5 w-5 text-primary" />
+                      Career Path Recommendation
                     </CardTitle>
-
                     <CardDescription>
-                      This section evaluates how well the K-Means clustering model grouped the profiles.
+                      Career direction generated from the student profile, current skills, domain, and ML results.
                     </CardDescription>
                   </CardHeader>
 
-                  <CardContent className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div className="rounded-2xl bg-muted/50 p-4">
-                      <p className="text-sm text-muted-foreground">Selected K</p>
-                      <p className="text-2xl font-bold">
-                        {data.modelEvaluation.selectedK}
+                  <CardContent className="rounded-2xl bg-muted/50 p-5 space-y-2">
+                    {aiCareerLines.map((line, index) => (
+                      <p key={`${line}-${index}`} className="text-sm text-muted-foreground leading-7">
+                        {line}
                       </p>
-                    </div>
-
-                    <div className="rounded-2xl bg-muted/50 p-4">
-                      <p className="text-sm text-muted-foreground">
-                        Best K by Silhouette
-                      </p>
-                      <p className="text-2xl font-bold">
-                        {data.modelEvaluation.bestKBySilhouette || "N/A"}
-                      </p>
-                    </div>
-
-                    <div className="rounded-2xl bg-muted/50 p-4">
-                      <p className="text-sm text-muted-foreground">
-                        Silhouette Score
-                      </p>
-                      <p className="text-2xl font-bold">
-                        {formatNumber(data.modelEvaluation.silhouetteScore, 4)}
-                      </p>
-                    </div>
-
-                    <div className="rounded-2xl bg-primary/10 p-4">
-                      <p className="text-sm text-muted-foreground">
-                        Cluster Quality
-                      </p>
-                      <p className="text-2xl font-bold text-primary">
-                        {data.modelEvaluation.clusterQuality}
-                      </p>
-                    </div>
-
-                    <div className="md:col-span-4 rounded-2xl border p-4 text-sm text-muted-foreground">
-                      {data.modelEvaluation.explanation}
-                    </div>
+                    ))}
                   </CardContent>
                 </Card>
               )}
 
-              {effectiveProfileScore && (
+              {aiSkillGapLines.length > 0 && (
                 <Card className="rounded-3xl shadow-lg">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                      <Target className="h-5 w-5 text-primary" />
-                      Profile Completeness and Improvement Score
+                      <Lightbulb className="h-5 w-5 text-primary" />
+                      Skill Gap Analysis
                     </CardTitle>
-
                     <CardDescription>
-                      A stronger profile improves mentor matching, peer suggestions, and learning recommendations.
+                      Skill gaps explained using the student profile and career domain.
                     </CardDescription>
                   </CardHeader>
 
-                  <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="rounded-2xl bg-muted/50 p-5">
-                      <p className="text-sm text-muted-foreground">
-                        Profile Completeness
+                  <CardContent className="rounded-2xl bg-muted/50 p-5 space-y-2">
+                    {aiSkillGapLines.map((line, index) => (
+                      <p key={`${line}-${index}`} className="text-sm text-muted-foreground leading-7">
+                        {line}
                       </p>
-                      <p className="text-3xl font-bold">
-                        {effectiveProfileScore.profileCompletenessScore}%
-                      </p>
-                    </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
 
-                    <div className="rounded-2xl bg-muted/50 p-5">
-                      <p className="text-sm text-muted-foreground">
-                        Improvement Needed
-                      </p>
-                      <p className="text-3xl font-bold">
-                        {effectiveProfileScore.profileImprovementScore}%
-                      </p>
-                    </div>
+              {aiLearningLines.length > 0 ? (
+                <Card className="rounded-3xl shadow-lg">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <GraduationCap className="h-5 w-5 text-primary" />
+                      Learning Path Recommendations
+                    </CardTitle>
+                    <CardDescription>
+                      Skills and resources tailored to the student profile.
+                    </CardDescription>
+                  </CardHeader>
 
-                    <div className="rounded-2xl bg-primary/10 p-5">
-                      <p className="text-sm text-muted-foreground">
-                        Profile Strength
+                  <CardContent className="rounded-2xl bg-muted/50 p-5 space-y-2">
+                    {aiLearningLines.map((line, index) => (
+                      <p key={`${line}-${index}`} className="text-sm text-muted-foreground leading-7">
+                        {line}
                       </p>
-                      <p className="text-3xl font-bold text-primary">
-                        {effectiveProfileScore.profileStrength}
-                      </p>
-                    </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              ) : effectiveLearningRecommendations.length > 0 && (
+                <Card className="rounded-3xl shadow-lg">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <GraduationCap className="h-5 w-5 text-primary" />
+                      Learning Path Recommendations
+                    </CardTitle>
+                    <CardDescription>
+                      Skills and resources tailored to the student profile.
+                    </CardDescription>
+                  </CardHeader>
 
-                    <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="rounded-2xl border p-4">
-                        <p className="font-semibold mb-2">Missing Fields</p>
-                        {effectiveProfileScore.missingFields.length > 0 ? (
-                          <div className="flex flex-wrap gap-2">
-                            {effectiveProfileScore.missingFields.map((field) => (
-                              <Badge key={field} variant="outline">
-                                {field}
-                              </Badge>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="text-sm text-muted-foreground">
-                            No major missing fields.
-                          </p>
-                        )}
+                  <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {effectiveLearningRecommendations.map((item, index) => (
+                      <div key={`${item.skill}-${index}`} className="rounded-3xl border p-5 bg-muted/50">
+                        <p className="text-sm text-muted-foreground">Skill</p>
+                        <p className="text-lg font-semibold">{item.skill}</p>
+                        <p className="mt-3 font-medium">Resource</p>
+                        <p className="text-sm text-muted-foreground">{item.resource}</p>
+                        <p className="mt-3 text-sm text-muted-foreground">{item.reason}</p>
                       </div>
-
-                      <div className="rounded-2xl border p-4">
-                        <p className="font-semibold mb-2">
-                          Improvement Suggestions
-                        </p>
-                        <ul className="space-y-2 text-sm text-muted-foreground">
-                          {effectiveProfileScore.improvementSuggestions.map(
-                            (suggestion, index) => (
-                              <li key={`${suggestion}-${index}`} className="flex gap-2">
-                                <CheckCircle2 className="h-4 w-4 mt-0.5 text-primary" />
-                                <span>{suggestion}</span>
-                              </li>
-                            )
-                          )}
-                        </ul>
-                      </div>
-                    </div>
+                    ))}
                   </CardContent>
                 </Card>
               )}
@@ -733,54 +620,28 @@ const MLRecommendationsPage = () => {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 {data.recommendations.map((alumni, index) => (
                   <motion.div
-                    key={`${alumni.email}-${index}`}
-                    initial={{
-                      opacity: 0,
-                      y: 16,
-                    }}
-                    animate={{
-                      opacity: 1,
-                      y: 0,
-                    }}
-                    transition={{
-                      duration: 0.3,
-                      delay: index * 0.08,
-                    }}
+                    key={`${alumni.email || alumni.name}-${index}`}
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: index * 0.08 }}
                   >
                     <Card className="rounded-3xl shadow-lg h-full">
                       <CardHeader>
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <CardTitle className="text-xl">
-                              {alumni.name}
-                            </CardTitle>
-
-                            <CardDescription>{alumni.email}</CardDescription>
+                            <CardTitle className="text-xl">{alumni.name}</CardTitle>
+                            <CardDescription>{alumni.email || "Email not provided"}</CardDescription>
                           </div>
-
                           <Badge className="rounded-full">Top {index + 1}</Badge>
                         </div>
                       </CardHeader>
 
                       <CardContent className="space-y-4">
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="rounded-2xl bg-muted/50 p-3">
-                            <p className="text-sm text-muted-foreground flex items-center gap-1">
-                              <Percent className="h-4 w-4" />
-                              Match
-                            </p>
-                            <p className="text-2xl font-bold">
-                              {alumni.matchPercentage}%
-                            </p>
-                          </div>
-
-                          <div className="rounded-2xl bg-muted/50 p-3">
-                            <p className="text-sm text-muted-foreground">
-                              Confidence
-                            </p>
-                            <Badge variant={getConfidenceVariant(alumni.confidenceLevel)}>
-                              {alumni.confidenceLevel || "N/A"}
-                            </Badge>
+                        <div className="flex items-center gap-2">
+                          <Percent className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="text-sm text-muted-foreground">Match Percentage</p>
+                            <p className="text-2xl font-bold">{alumni.matchPercentage}%</p>
                           </div>
                         </div>
 
@@ -797,39 +658,26 @@ const MLRecommendationsPage = () => {
                               {alumni.company ? ` at ${alumni.company}` : ""}
                             </span>
                           </div>
-
-                          {alumni.clusterName && (
-                            <div className="flex items-center gap-2">
-                              <Network className="h-4 w-4 text-muted-foreground" />
-                              <span>{alumni.clusterName}</span>
-                            </div>
-                          )}
                         </div>
 
-                        {alumni.matchedKeywords &&
-                          alumni.matchedKeywords.length > 0 && (
-                            <div>
-                              <p className="text-sm font-medium mb-2">
-                                Matched Keywords
-                              </p>
-                              <div className="flex flex-wrap gap-2">
-                                {alumni.matchedKeywords.map((keyword) => (
-                                  <Badge key={keyword} variant="outline">
-                                    {keyword}
-                                  </Badge>
-                                ))}
-                              </div>
+                        {alumni.matchedKeywords && alumni.matchedKeywords.length > 0 && (
+                          <div>
+                            <p className="text-sm font-medium mb-2">Matched Keywords</p>
+                            <div className="flex flex-wrap gap-2">
+                              {alumni.matchedKeywords.map((keyword) => (
+                                <Badge key={keyword} variant="outline">{keyword}</Badge>
+                              ))}
                             </div>
-                          )}
+                          </div>
+                        )}
 
                         <div className="rounded-2xl bg-muted/50 p-4">
                           <p className="text-sm font-medium flex items-center gap-2 mb-1">
                             <Sparkles className="h-4 w-4 text-primary" />
                             Recommendation Reason
                           </p>
-
                           <p className="text-sm text-muted-foreground">
-                            {alumni.reason}
+                            {alumni.aiReason || alumni.reason}
                           </p>
                         </div>
                       </CardContent>
@@ -838,206 +686,37 @@ const MLRecommendationsPage = () => {
                 ))}
               </div>
 
-              {effectiveSkillGaps.length > 0 && (
+              {aiNextStepLines.length > 0 && (
                 <Card className="rounded-3xl shadow-lg">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                      <Lightbulb className="h-5 w-5 text-primary" />
-                      Skill Gap Analysis
+                      <CheckCircle2 className="h-5 w-5 text-primary" />
+                      Next Steps
                     </CardTitle>
-
                     <CardDescription>
-                      Skills missing from the student profile but common in the assigned cluster or mentor profile set.
+                      Practical actions the student can take next.
                     </CardDescription>
                   </CardHeader>
 
-                  <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {effectiveSkillGaps.map((gap, index) => (
-                      <div
-                        key={`${gap.skill}-${index}`}
-                        className="rounded-3xl border p-5 bg-muted/50"
-                      >
-                        <div className="flex items-center justify-between gap-3">
-                          <p className="text-lg font-semibold">{gap.skill}</p>
-                          <Badge variant="outline">{gap.currentStatus}</Badge>
-                        </div>
-
-                        <p className="mt-3 text-sm text-muted-foreground">
-                          {gap.whyImportant}
-                        </p>
-
-                        <p className="mt-3 text-sm font-medium">
-                          Recommended Action
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {gap.recommendedAction}
-                        </p>
-                      </div>
-                    ))}
-                  </CardContent>
-                </Card>
-              )}
-
-              {effectiveLearningRecommendations.length > 0 && (
-                <Card className="rounded-3xl shadow-lg">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <BookOpen className="h-5 w-5 text-primary" />
-                      Learning Path Recommendations
-                    </CardTitle>
-
-                    <CardDescription>
-                      More meaningful learning resources based on the student cluster and missing skills.
-                    </CardDescription>
-                  </CardHeader>
-
-                  <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {effectiveLearningRecommendations.map((item, index) => (
-                      <div
-                        key={`${item.skill}-${index}`}
-                        className="rounded-3xl border p-5 bg-muted/50"
-                      >
-                        <div className="flex items-center justify-between gap-3">
-                          <div>
-                            <p className="text-sm text-muted-foreground">Skill</p>
-                            <p className="text-lg font-semibold">{item.skill}</p>
-                          </div>
-
-                          {item.priority && (
-                            <Badge>{item.priority} Priority</Badge>
-                          )}
-                        </div>
-
-                        <p className="mt-3 font-medium">Resource</p>
-                        <p className="text-sm text-muted-foreground">
-                          {item.resource}
-                        </p>
-
-                        <p className="mt-3 text-sm text-muted-foreground">
-                          {item.reason}
-                        </p>
-                      </div>
-                    ))}
-                  </CardContent>
-                </Card>
-              )}
-
-              {effectiveCareerPath && (
-                <Card className="rounded-3xl shadow-lg">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Route className="h-5 w-5 text-primary" />
-                      Career Path Recommendation
-                    </CardTitle>
-
-                    <CardDescription>
-                      A career direction generated from the student's domain and assigned cluster.
-                    </CardDescription>
-                  </CardHeader>
-
-                  <CardContent className="space-y-4">
-                    <div className="rounded-2xl bg-muted/50 p-4">
-                      <p className="text-sm text-muted-foreground">Domain</p>
-                      <p className="text-xl font-semibold">
-                        {effectiveCareerPath.domain}
+                  <CardContent className="rounded-2xl bg-muted/50 p-5 space-y-2">
+                    {aiNextStepLines.map((line, index) => (
+                      <p key={`${line}-${index}`} className="text-sm text-muted-foreground leading-7">
+                        {line}
                       </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      {effectiveCareerPath.path.map((step, index) => (
-                        <div
-                          key={`${step}-${index}`}
-                          className="rounded-2xl border p-4 flex items-center gap-3"
-                        >
-                          <div className="h-9 w-9 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold">
-                            {index + 1}
-                          </div>
-                          <p className="font-semibold">{step}</p>
-                        </div>
-                      ))}
-                    </div>
-
-                    <p className="text-sm text-muted-foreground">
-                      {effectiveCareerPath.reason}
-                    </p>
-                  </CardContent>
-                </Card>
-              )}
-
-              {effectivePeerSuggestions.length > 0 && (
-                <Card className="rounded-3xl shadow-lg">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Users className="h-5 w-5 text-primary" />
-                      Peer Suggestions
-                    </CardTitle>
-
-                    <CardDescription>
-                      Students with similar profiles for networking and collaboration.
-                    </CardDescription>
-                  </CardHeader>
-
-                  <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {effectivePeerSuggestions.map((peer, index) => (
-                      <div
-                        key={`${peer.name}-${index}`}
-                        className="rounded-3xl border p-5 bg-muted/50"
-                      >
-                        <p className="text-sm text-muted-foreground">Name</p>
-                        <p className="text-lg font-semibold">{peer.name}</p>
-
-                        <div className="mt-3 space-y-1 text-sm text-muted-foreground">
-                          <p>{peer.domain || "Domain not provided"}</p>
-                          <p>{peer.branch || "Branch not provided"}</p>
-                          <p>{peer.email || "Email not provided"}</p>
-                          <p>
-                            {peer.linkedinUrl
-                              ? `LinkedIn: ${peer.linkedinUrl}`
-                              : "LinkedIn not provided"}
-                          </p>
-                        </div>
-
-                        <div className="mt-3 rounded-2xl bg-muted p-3">
-                          <p className="text-sm text-muted-foreground">
-                            Similarity
-                          </p>
-                          <p className="text-lg font-semibold">
-                            {peer.similarityScore}%
-                          </p>
-                        </div>
-
-                        {peer.commonInterests?.length > 0 && (
-                          <div className="mt-3 text-sm">
-                            <p className="font-medium">Common Interests</p>
-                            <p>{peer.commonInterests.join(", ")}</p>
-                          </div>
-                        )}
-
-                        <div className="mt-3 rounded-2xl bg-primary/10 p-3">
-                          <p className="text-sm font-medium">
-                            Peer Collaboration Reason
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            {peer.collaborationReason ||
-                              "Suggested based on profile similarity."}
-                          </p>
-                        </div>
-                      </div>
                     ))}
                   </CardContent>
                 </Card>
               )}
 
-              {data.domainSummary && data.domainSummary.length > 0 && (
+              {data.finalSegmentedUsers && data.finalSegmentedUsers.length > 0 && (
                 <Card className="rounded-3xl shadow-lg">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                      <PieChart className="h-5 w-5 text-primary" />
-                      Domain-wise Dashboard Summary
+                      <Table2 className="h-5 w-5 text-primary" />
+                      Final Segmented Users
                     </CardTitle>
-
                     <CardDescription>
-                      Dataset-level summary showing how profiles are distributed by domain.
+                      This table shows each MongoDB profile after K-Means clustering and cluster interpretation.
                     </CardDescription>
                   </CardHeader>
 
@@ -1046,29 +725,26 @@ const MLRecommendationsPage = () => {
                       <table className="w-full text-sm">
                         <thead className="bg-muted/70">
                           <tr>
+                            <th className="text-left p-3 font-semibold">Name</th>
+                            <th className="text-left p-3 font-semibold">Role</th>
                             <th className="text-left p-3 font-semibold">Domain</th>
-                            <th className="text-left p-3 font-semibold">Profiles</th>
-                            <th className="text-left p-3 font-semibold">Students</th>
-                            <th className="text-left p-3 font-semibold">Alumni</th>
-                            <th className="text-left p-3 font-semibold">
-                              Avg. Profile Completeness
-                            </th>
+                            <th className="text-left p-3 font-semibold">Branch</th>
+                            <th className="text-left p-3 font-semibold">Cluster</th>
+                            <th className="text-left p-3 font-semibold">Cluster Name</th>
                           </tr>
                         </thead>
 
                         <tbody>
-                          {data.domainSummary.map((domain, index) => (
-                            <tr
-                              key={`${domain.domain}-${index}`}
-                              className="border-t hover:bg-muted/40"
-                            >
-                              <td className="p-3 font-medium">{domain.domain}</td>
-                              <td className="p-3">{domain.totalProfiles}</td>
-                              <td className="p-3">{domain.students}</td>
-                              <td className="p-3">{domain.alumni}</td>
+                          {data.finalSegmentedUsers.map((user, index) => (
+                            <tr key={`${user.name}-${index}`} className="border-t hover:bg-muted/40">
+                              <td className="p-3 font-medium">{user.name}</td>
+                              <td className="p-3 capitalize">{user.role}</td>
+                              <td className="p-3">{user.domain || "Not provided"}</td>
+                              <td className="p-3">{user.branch || "Not provided"}</td>
                               <td className="p-3">
-                                {domain.averageProfileCompleteness}%
+                                <Badge variant="outline">Cluster {user.cluster}</Badge>
                               </td>
+                              <td className="p-3">{user.clusterName}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -1078,122 +754,79 @@ const MLRecommendationsPage = () => {
                 </Card>
               )}
 
-              {data.finalSegmentedUsers &&
-                data.finalSegmentedUsers.length > 0 && (
-                  <Card className="rounded-3xl shadow-lg">
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2">
-                        <Table2 className="h-5 w-5 text-primary" />
-                        Final Segmented Users
-                      </CardTitle>
-
-                      <CardDescription>
-                        This table shows each MongoDB profile after K-Means clustering and cluster interpretation.
-                      </CardDescription>
-                    </CardHeader>
-
-                    <CardContent>
-                      <div className="overflow-x-auto rounded-2xl border">
-                        <table className="w-full text-sm">
-                          <thead className="bg-muted/70">
-                            <tr>
-                              <th className="text-left p-3 font-semibold">Name</th>
-                              <th className="text-left p-3 font-semibold">Role</th>
-                              <th className="text-left p-3 font-semibold">Domain</th>
-                              <th className="text-left p-3 font-semibold">Branch</th>
-                              <th className="text-left p-3 font-semibold">Cluster</th>
-                              <th className="text-left p-3 font-semibold">
-                                Cluster Name
-                              </th>
-                              <th className="text-left p-3 font-semibold">
-                                Completeness
-                              </th>
-                            </tr>
-                          </thead>
-
-                          <tbody>
-                            {data.finalSegmentedUsers.map((user, index) => (
-                              <tr
-                                key={`${user.name}-${index}`}
-                                className="border-t hover:bg-muted/40"
-                              >
-                                <td className="p-3 font-medium">{user.name}</td>
-                                <td className="p-3 capitalize">{user.role}</td>
-                                <td className="p-3">
-                                  {user.domain || "Not provided"}
-                                </td>
-                                <td className="p-3">
-                                  {user.branch || "Not provided"}
-                                </td>
-                                <td className="p-3">
-                                  <Badge variant="outline">
-                                    Cluster {user.cluster}
-                                  </Badge>
-                                </td>
-                                <td className="p-3">{user.clusterName}</td>
-                                <td className="p-3">
-                                  {user.profileCompletenessScore ?? "N/A"}%
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-
               <Card className="rounded-3xl shadow-lg">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <Network className="h-5 w-5 text-primary" />
                     Cluster Summary
                   </CardTitle>
-
                   <CardDescription>
-                    Duplicate cluster names are handled using Group A / Group B labels when needed.
+                    This shows how MongoDB profiles were grouped by the K-Means model.
                   </CardDescription>
                 </CardHeader>
 
                 <CardContent className="space-y-3">
                   {data.clusterSummary.map((cluster) => (
-                    <div
-                      key={cluster.cluster}
-                      className="rounded-2xl border p-4 grid grid-cols-1 md:grid-cols-5 gap-3"
-                    >
+                    <div key={cluster.cluster} className="rounded-2xl border p-4 grid grid-cols-1 md:grid-cols-5 gap-3">
                       <div>
                         <p className="text-sm text-muted-foreground">Cluster</p>
                         <p className="font-bold">Cluster {cluster.cluster}</p>
                       </div>
-
                       <div className="md:col-span-2">
                         <p className="text-sm text-muted-foreground">Name</p>
                         <p className="font-semibold">{cluster.clusterName}</p>
-                        {cluster.baseClusterName &&
-                          cluster.baseClusterName !== cluster.clusterName && (
-                            <p className="text-xs text-muted-foreground">
-                              Base: {cluster.baseClusterName}
-                            </p>
-                          )}
                       </div>
-
                       <div>
                         <p className="text-sm text-muted-foreground">Profiles</p>
                         <p className="font-semibold">{cluster.totalProfiles}</p>
                       </div>
-
                       <div>
-                        <p className="text-sm text-muted-foreground">
-                          Student / Alumni
-                        </p>
-                        <p className="font-semibold">
-                          {cluster.students} / {cluster.alumni}
-                        </p>
+                        <p className="text-sm text-muted-foreground">Student / Alumni</p>
+                        <p className="font-semibold">{cluster.students} / {cluster.alumni}</p>
                       </div>
                     </div>
                   ))}
                 </CardContent>
               </Card>
+
+              {effectivePeerSuggestions.length > 0 && (
+                <Card className="rounded-3xl shadow-lg">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Users className="h-5 w-5 text-primary" />
+                      Peer Suggestions
+                    </CardTitle>
+                    <CardDescription>
+                      Students with similar profiles for networking and collaboration.
+                    </CardDescription>
+                  </CardHeader>
+
+                  <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {effectivePeerSuggestions.map((peer, index) => (
+                      <div key={`${peer.name}-${index}`} className="rounded-3xl border p-5 bg-muted/50">
+                        <p className="text-sm text-muted-foreground">Name</p>
+                        <p className="text-lg font-semibold">{peer.name}</p>
+                        <div className="mt-3 space-y-1 text-sm text-muted-foreground">
+                          <p>{peer.domain || "Domain not provided"}</p>
+                          <p>{peer.branch || "Branch not provided"}</p>
+                          <p>{peer.email || "Email not provided"}</p>
+                          <p>{peer.linkedinUrl ? `LinkedIn: ${peer.linkedinUrl}` : "LinkedIn not provided"}</p>
+                        </div>
+                        <div className="mt-3 rounded-2xl bg-muted p-3">
+                          <p className="text-sm text-muted-foreground">Similarity</p>
+                          <p className="text-lg font-semibold">{peer.similarityScore}%</p>
+                        </div>
+                        {peer.commonInterests?.length > 0 && (
+                          <div className="mt-3 text-sm">
+                            <p className="font-medium">Common Interests</p>
+                            <p>{peer.commonInterests.join(", ")}</p>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
 
               <Card className="rounded-3xl shadow-lg">
                 <CardHeader>
@@ -1201,10 +834,6 @@ const MLRecommendationsPage = () => {
                     <BarChart3 className="h-5 w-5 text-primary" />
                     ML Graphs and Visualizations
                   </CardTitle>
-
-                  <CardDescription>
-                    Visual evidence for K-Means selection, cluster quality, profile clustering, and distribution.
-                  </CardDescription>
                 </CardHeader>
 
                 <CardContent className="grid grid-cols-1 gap-6">
@@ -1214,11 +843,7 @@ const MLRecommendationsPage = () => {
                       <p className="text-sm text-muted-foreground mb-4">
                         Shows how K-Means cluster compactness changes for different K values.
                       </p>
-                      <img
-                        src={data.graphs.elbowGraph}
-                        alt="Elbow Method Graph"
-                        className="w-full max-w-3xl mx-auto rounded-2xl border"
-                      />
+                      <img src={data.graphs.elbowGraph} alt="Elbow Method Graph" className="w-full max-w-3xl mx-auto rounded-2xl border" />
                     </div>
                   )}
 
@@ -1228,11 +853,7 @@ const MLRecommendationsPage = () => {
                       <p className="text-sm text-muted-foreground mb-4">
                         Compares cluster separation quality across different K values.
                       </p>
-                      <img
-                        src={data.graphs.silhouetteGraph}
-                        alt="Silhouette Score Graph"
-                        className="w-full max-w-3xl mx-auto rounded-2xl border"
-                      />
+                      <img src={data.graphs.silhouetteGraph} alt="Silhouette Score Graph" className="w-full max-w-3xl mx-auto rounded-2xl border" />
                     </div>
                   )}
 
@@ -1242,11 +863,7 @@ const MLRecommendationsPage = () => {
                       <p className="text-sm text-muted-foreground mb-4">
                         Reduces TF-IDF vectors into two dimensions to visualize user clusters.
                       </p>
-                      <img
-                        src={data.graphs.pcaGraph}
-                        alt="PCA Cluster Visualization"
-                        className="w-full max-w-3xl mx-auto rounded-2xl border"
-                      />
+                      <img src={data.graphs.pcaGraph} alt="PCA Cluster Visualization" className="w-full max-w-3xl mx-auto rounded-2xl border" />
                     </div>
                   )}
 
@@ -1256,11 +873,7 @@ const MLRecommendationsPage = () => {
                       <p className="text-sm text-muted-foreground mb-4">
                         Shows how many profiles are assigned to each K-Means cluster.
                       </p>
-                      <img
-                        src={data.graphs.clusterDistributionGraph}
-                        alt="Cluster Distribution Graph"
-                        className="w-full max-w-3xl mx-auto rounded-2xl border"
-                      />
+                      <img src={data.graphs.clusterDistributionGraph} alt="Cluster Distribution Graph" className="w-full max-w-3xl mx-auto rounded-2xl border" />
                     </div>
                   )}
                 </CardContent>
