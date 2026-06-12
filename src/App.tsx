@@ -67,7 +67,7 @@ const ChangePassword = lazy(() => import("./pages/ChangePassword"));
 
 const About = lazy(() => import("./pages/About"));
 
-const PremiumUpgrade = lazy(() => import("./pages/PremiumUpgrade"));
+// PremiumUpgrade REMOVED
 
 import {
   LoginForm,
@@ -212,12 +212,19 @@ const NotificationsPage = lazy(() =>
 // QUERY CLIENT
 // ==========================================
 const queryClient = new QueryClient({
+
   defaultOptions: {
+
     queries: {
+
       retry: 1,
+
       refetchOnWindowFocus: false,
+
     },
+
   },
+
 });
 
 
@@ -225,13 +232,21 @@ const queryClient = new QueryClient({
 // PAGE LOADER
 // ==========================================
 const PageLoader = () => (
+
   <div className="min-h-screen flex items-center justify-center bg-background">
+
     <div className="text-center">
+
       <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+
       <h2 className="text-2xl font-bold">Loading AlumniConnect...</h2>
+
       <p className="text-muted-foreground mt-2">Please wait</p>
+
     </div>
+
   </div>
+
 );
 
 
@@ -239,8 +254,11 @@ const PageLoader = () => (
 // SOCKET INITIALIZER
 // ==========================================
 const SocketInitializer = () => {
+
   useSocket();
+
   return null;
+
 };
 
 
@@ -248,9 +266,13 @@ const SocketInitializer = () => {
 // APP CONTENT
 // ==========================================
 const AppContent = () => {
+
   return (
+
     <Suspense fallback={<PageLoader />}>
+
       <Routes>
+
         {/* ====================================== */}
         {/* HOME */}
         {/* ====================================== */}
@@ -341,6 +363,22 @@ const AppContent = () => {
 
         <Route
           path="/profile/edit"
+          element={
+            <ProtectedRoute
+              allowedRoles={[
+                "student",
+                "alumni",
+                "admin",
+                "faculty",
+              ]}
+            >
+              <ProfileEdit />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/profile/:id"
           element={
             <ProtectedRoute
               allowedRoles={[
@@ -582,6 +620,15 @@ const AppContent = () => {
           }
         />
 
+        <Route
+          path="/alumni/chat/:userId"
+          element={
+            <ProtectedRoute allowedRoles={["alumni"]}>
+              <AlumniChatPage />
+            </ProtectedRoute>
+          }
+        />
+
         {/* ====================================== */}
         {/* ADMIN */}
         {/* ====================================== */}
@@ -642,7 +689,8 @@ const AppContent = () => {
         {/* ====================================== */}
         {/* OTHER */}
         {/* ====================================== */}
-        <Route path="/premium" element={<PremiumUpgrade />} />
+
+        {/* /premium route REMOVED */}
 
         <Route path="/about" element={<About />} />
 
@@ -680,9 +728,13 @@ const AppContent = () => {
         {/* 404 */}
         {/* ====================================== */}
         <Route path="*" element={<NotFound />} />
+
       </Routes>
+
     </Suspense>
+
   );
+
 };
 
 
@@ -690,18 +742,31 @@ const AppContent = () => {
 // MAIN APP
 // ==========================================
 const App = () => (
+
   <QueryClientProvider client={queryClient}>
+
     <AuthProvider>
+
       <TooltipProvider>
+
         <BrowserRouter>
+
           <SocketInitializer />
+
           <Toaster />
+
           <Sonner />
+
           <AppContent />
+
         </BrowserRouter>
+
       </TooltipProvider>
+
     </AuthProvider>
+
   </QueryClientProvider>
+
 );
 
 

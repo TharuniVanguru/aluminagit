@@ -152,6 +152,21 @@ const createJob = async (req, res) => {
       isFeatured: Boolean(isFeatured),
       isActive: true,
     });
+    try {
+  const User = require("../models/User");
+  const students = await User.find({ role: "student", isActive: true }).select("_id").lean();
+  if (Notification && students.length > 0) {
+    await Notification.insertMany(
+      students.map(s => ({
+        recipient: s._id, sender: req.user._id,
+        title: "New Job Posted",
+        message: `${req.user.name} posted: ${job.title} at ${job.company}`,
+        type: "job", relatedId: job._id,
+      })),
+      { ordered: false }
+    );
+  }
+} catch (e) { console.log("JOB NOTIF SKIPPED:", e.message); }
 
     return res.status(201).json({
       success: true,

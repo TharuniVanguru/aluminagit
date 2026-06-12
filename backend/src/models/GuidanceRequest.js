@@ -25,17 +25,21 @@ const guidanceRequestSchema = new mongoose.Schema(
       default: "",
     },
 
+    // ====================================
+    // alumniId is now OPTIONAL (null = broadcast to all alumni)
+    // ====================================
     alumniId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true,
+      default: null,   // null means broadcast
       index: true,
     },
 
+    // alumniName is now OPTIONAL (defaults to "All Alumni" for broadcasts)
     alumniName: {
       type: String,
-      required: true,
       trim: true,
+      default: "All Alumni",
     },
 
     alumniEmail: {
@@ -192,7 +196,7 @@ guidanceRequestSchema.index({
 });
 
 // ==========================================
-// AUTO DATE UPDATES
+// AUTO DATE UPDATES — unchanged
 // ==========================================
 guidanceRequestSchema.pre("save", function () {
   if (this.isModified("status")) {

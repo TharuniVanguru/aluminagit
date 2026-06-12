@@ -148,6 +148,21 @@ const createEvent = async (req, res) => {
       organizerName: req.user.name,
       isActive: true,
     });
+    try {
+  const User = require("../models/User");
+  const students = await User.find({ role: "student", isActive: true }).select("_id").lean();
+  if (Notification && students.length > 0) {
+    await Notification.insertMany(
+      students.map(s => ({
+        recipient: s._id, sender: req.user._id,
+        title: "New Event Posted",
+        message: `${req.user.name} created: ${event.title}`,
+        type: "event", relatedId: event._id,
+      })),
+      { ordered: false }
+    );
+  }
+} catch (e) { console.log("EVENT NOTIF SKIPPED:", e.message); }
 
     return res.status(201).json({
       success: true,

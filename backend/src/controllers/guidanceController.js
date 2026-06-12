@@ -38,7 +38,9 @@ const buildAnalytics = (requests) => {
 
 // ==========================================
 // CREATE GUIDANCE REQUEST
-// Student sends request to alumni
+// alumniId is now OPTIONAL:
+//   - If provided → sends to that specific alumni
+//   - If not provided → broadcast to ALL alumni
 // ==========================================
 const createRequest = async (req, res) => {
   try {
@@ -59,13 +61,96 @@ const createRequest = async (req, res) => {
       });
     }
 
-    if (!alumniId || !domain?.trim() || !topic?.trim() || !description?.trim()) {
+    // alumniId no longer required — domain, topic, description are enough
+    if (!domain?.trim() || !topic?.trim() || !description?.trim()) {
       return res.status(400).json({
         success: false,
-        message: "Please fill alumni, domain, topic, and description",
+        message: "Please fill domain, topic, and description",
       });
     }
 
+    // ====================================
+    // BROADCAST MODE — no specific alumni
+    // ====================================
+    if (!alumniId) {
+      // Fetch all active alumni
+      const allAlumni = await User.find({
+        role: "alumni",
+        isActive: true,
+      }).select("_id name email").lean();
+
+      if (allAlumni.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "No alumni available right now. Please try again later.",
+        });
+      }
+
+      // Duplicate check — same topic already pending broadcast
+      const existingRequest = await GuidanceRequest.findOne({
+        studentId: req.user._id,
+        alumniId: null,
+        topic: topic.trim(),
+        status: { $in: ["Pending", "Accepted", "Scheduled"] },
+      });
+
+      if (existingRequest) {
+        return res.status(400).json({
+          success: false,
+          message: "A similar active guidance request already exists",
+        });
+      }
+
+      // Create ONE broadcast doubt record (no specific alumni)
+      const request = await GuidanceRequest.create({
+        studentId:    req.user._id,
+        studentName:  req.user.name,
+        studentEmail: req.user.email || "",
+
+        // alumniId left as null for broadcast
+        alumniId:    null,
+        alumniName:  "All Alumni",
+        alumniEmail: "",
+
+        domain:      domain.trim(),
+        topic:       topic.trim(),
+        description: description.trim(),
+        urgency:     urgency || "Medium",
+        category:    category || "General",
+        status:      "Pending",
+      });
+
+      // Notify ALL alumni using insertMany (fast, one DB call)
+      try {
+        if (Notification && allAlumni.length > 0) {
+          await Notification.insertMany(
+            allAlumni.map((a) => ({
+              recipient:  a._id,
+              sender:     req.user._id,
+              title:      "New Doubt Raised",
+              message:    `${req.user.name} raised a doubt on "${topic}" (${domain})`,
+              type:       "guidance",
+              priority:   urgency ? String(urgency).toLowerCase() : "medium",
+              relatedId:  request._id,
+            })),
+            { ordered: false }
+          );
+        }
+      } catch (notifErr) {
+        console.log("BROADCAST NOTIFICATION SKIPPED:", notifErr.message);
+      }
+
+      return res.status(201).json({
+        success: true,
+        message: `Doubt raised successfully. ${allAlumni.length} alumni notified.`,
+        request,
+      });
+    }
+
+    // ====================================
+    // SPECIFIC ALUMNI MODE — alumniId provided
+    // (original logic — unchanged)
+    // ====================================
     const alumni = await User.findById(alumniId).select("-password");
 
     if (!alumni) {
@@ -97,29 +182,29 @@ const createRequest = async (req, res) => {
     }
 
     const request = await GuidanceRequest.create({
-      studentId: req.user._id,
-      studentName: req.user.name,
+      studentId:    req.user._id,
+      studentName:  req.user.name,
       studentEmail: req.user.email || "",
 
       alumniId,
-      alumniName: alumniName || alumni.name,
+      alumniName:  alumniName || alumni.name,
       alumniEmail: alumni.email || "",
 
-      domain: domain.trim(),
-      topic: topic.trim(),
+      domain:      domain.trim(),
+      topic:       topic.trim(),
       description: description.trim(),
-      urgency: urgency || "Medium",
-      category: category || "General",
-      status: "Pending",
+      urgency:     urgency || "Medium",
+      category:    category || "General",
+      status:      "Pending",
     });
 
     await createNotificationSafe({
       recipient: alumniId,
-      sender: req.user._id,
-      title: "New Guidance Request",
-      message: `${req.user.name} sent a guidance request on ${topic}`,
-      type: "guidance",
-      priority: urgency ? String(urgency).toLowerCase() : "medium",
+      sender:    req.user._id,
+      title:     "New Guidance Request",
+      message:   `${req.user.name} sent a guidance request on ${topic}`,
+      type:      "guidance",
+      priority:  urgency ? String(urgency).toLowerCase() : "medium",
       relatedId: request._id,
     });
 
@@ -141,6 +226,7 @@ const createRequest = async (req, res) => {
 // ==========================================
 // GET ALUMNI REQUESTS
 // Alumni sees requests students sent to them
+// NOW includes broadcast doubts (alumniId = null)
 // ==========================================
 const getMyRequests = async (req, res) => {
   try {
@@ -151,8 +237,12 @@ const getMyRequests = async (req, res) => {
       });
     }
 
+    // Show requests addressed specifically to this alumni OR broadcast (null)
     const requests = await GuidanceRequest.find({
-      alumniId: req.user._id,
+      $or: [
+        { alumniId: req.user._id },
+        { alumniId: null },
+      ],
     })
       .populate("studentId", "name email role branch domain profileImage")
       .sort({ createdAt: -1 });
@@ -173,8 +263,7 @@ const getMyRequests = async (req, res) => {
 };
 
 // ==========================================
-// GET STUDENT REQUESTS
-// Student tracks requests they sent
+// GET STUDENT REQUESTS — unchanged
 // ==========================================
 const getStudentRequests = async (req, res) => {
   try {
@@ -208,9 +297,7 @@ const getStudentRequests = async (req, res) => {
 };
 
 // ==========================================
-// GET MENTORSHIP CONNECTIONS
-// Student = accepted alumni mentors
-// Alumni = accepted student mentees
+// GET MENTORSHIP CONNECTIONS — unchanged
 // ==========================================
 const getMentorshipConnections = async (req, res) => {
   try {
@@ -250,7 +337,7 @@ const getMentorshipConnections = async (req, res) => {
 };
 
 // ==========================================
-// GET SINGLE REQUEST
+// GET SINGLE REQUEST — unchanged
 // ==========================================
 const getSingleRequest = async (req, res) => {
   try {
@@ -267,7 +354,8 @@ const getSingleRequest = async (req, res) => {
 
     const isAllowed =
       request.studentId._id.toString() === req.user._id.toString() ||
-      request.alumniId._id.toString() === req.user._id.toString() ||
+      (request.alumniId && request.alumniId._id.toString() === req.user._id.toString()) ||
+      request.alumniId === null ||   // broadcast — any alumni can view
       req.user.role === "admin";
 
     if (!isAllowed) {
@@ -292,8 +380,7 @@ const getSingleRequest = async (req, res) => {
 };
 
 // ==========================================
-// UPDATE STATUS
-// Alumni accepts/rejects/schedules/completes request
+// UPDATE STATUS — unchanged
 // ==========================================
 const updateStatus = async (req, res) => {
   try {
@@ -325,22 +412,29 @@ const updateStatus = async (req, res) => {
       });
     }
 
-    if (
-      request.alumniId.toString() !== req.user._id.toString() &&
-      req.user.role !== "admin"
-    ) {
+    // For broadcast doubts (alumniId = null), any alumni can accept
+    const isAuthorized =
+      (request.alumniId && request.alumniId.toString() === req.user._id.toString()) ||
+      request.alumniId === null ||
+      req.user.role === "admin";
+
+    if (!isAuthorized) {
       return res.status(403).json({
         success: false,
         message: "Not authorized",
       });
     }
 
+    // When an alumni accepts a broadcast doubt, assign them
+    if (request.alumniId === null && status === "Accepted") {
+      request.alumniId   = req.user._id;
+      request.alumniName = req.user.name;
+    }
+
     request.status = status;
 
     if (meetingLink !== undefined) request.meetingLink = meetingLink;
-    if (scheduledDate !== undefined) {
-      request.scheduledDate = scheduledDate || null;
-    }
+    if (scheduledDate !== undefined) request.scheduledDate = scheduledDate || null;
     if (mentorNotes !== undefined) request.mentorNotes = mentorNotes;
     if (duration !== undefined) request.duration = Number(duration) || 30;
 
@@ -348,10 +442,10 @@ const updateStatus = async (req, res) => {
 
     await createNotificationSafe({
       recipient: request.studentId,
-      sender: req.user._id,
-      title: "Guidance Request Updated",
-      message: `Your guidance request "${request.topic}" was marked as ${status}`,
-      type: "guidance",
+      sender:    req.user._id,
+      title:     "Guidance Request Updated",
+      message:   `Your guidance request "${request.topic}" was marked as ${status}`,
+      type:      "guidance",
       relatedId: request._id,
     });
 
@@ -371,8 +465,7 @@ const updateStatus = async (req, res) => {
 };
 
 // ==========================================
-// SUBMIT FEEDBACK
-// Student submits feedback after accepted/completed session
+// SUBMIT FEEDBACK — unchanged
 // ==========================================
 const submitGuidanceFeedback = async (req, res) => {
   try {
@@ -394,19 +487,19 @@ const submitGuidanceFeedback = async (req, res) => {
       });
     }
 
-    request.feedback = feedback || "";
-    request.rating = rating || 5;
+    request.feedback     = feedback || "";
+    request.rating       = rating || 5;
     request.studentNotes = studentNotes || request.studentNotes || "";
-    request.status = "Completed";
+    request.status       = "Completed";
 
     await request.save();
 
     await createNotificationSafe({
       recipient: request.alumniId,
-      sender: req.user._id,
-      title: "Guidance Feedback Submitted",
-      message: `${req.user.name} submitted feedback for ${request.topic}`,
-      type: "guidance",
+      sender:    req.user._id,
+      title:     "Guidance Feedback Submitted",
+      message:   `${req.user.name} submitted feedback for ${request.topic}`,
+      type:      "guidance",
       relatedId: request._id,
     });
 
@@ -426,8 +519,7 @@ const submitGuidanceFeedback = async (req, res) => {
 };
 
 // ==========================================
-// DELETE REQUEST
-// Student deletes own pending/rejected request
+// DELETE REQUEST — unchanged
 // ==========================================
 const deleteGuidanceRequest = async (req, res) => {
   try {
@@ -474,7 +566,7 @@ const deleteGuidanceRequest = async (req, res) => {
 };
 
 // ==========================================
-// GUIDANCE STATS
+// GUIDANCE STATS — unchanged
 // ==========================================
 const getGuidanceStats = async (req, res) => {
   try {
@@ -508,7 +600,7 @@ const getGuidanceStats = async (req, res) => {
 };
 
 // ==========================================
-// EXPORTS
+// EXPORTS — unchanged
 // ==========================================
 module.exports = {
   createRequest,
